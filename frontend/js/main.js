@@ -73,6 +73,7 @@ window.addEventListener("resize", () => {
   clearTimeout(rz);
   rz = setTimeout(() => {
     if (state.sideW) setSideW(state.sideW, false); // ép lại giới hạn theo cỡ cửa sổ mới
+    syncSemLabel();
     renderBoard();
     fitTray();
   }, 120);

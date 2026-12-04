@@ -238,11 +238,10 @@
       .sel {
         position: relative;
       }
+      /* MỘT kiểu dropdown dùng chung cho cả dự án; chỉ khác cỡ qua .sel-sm */
       .sel select {
         appearance: none;
-        font-family: inherit;
-        font-size: 13px;
-        font-weight: 600;
+        font: 600 13px/1.25 var(--sans);
         color: var(--ink);
         padding: 8px 30px 8px 12px;
         border: 1px solid var(--line);
@@ -251,14 +250,6 @@
         cursor: pointer;
         transition: 0.15s;
         min-width: 104px;
-      }
-      .sel select:hover {
-        border-color: #c9d1de;
-      }
-      .sel select:focus {
-        outline: none;
-        border-color: var(--lt);
-        box-shadow: 0 0 0 3px var(--lt-tint);
       }
       .sel select:hover {
         border-color: #c4cddb;
@@ -532,6 +523,10 @@
       .tray.xcompact .ti-th {
         margin-top: 1px;
       }
+      .ti-th .sel select {
+        border-left: 3px solid var(--th); /* dấu hiệu Thực hành, kiểu ô vẫn như các dropdown khác */
+        padding-left: 9px;
+      }
       .tray.xcompact .ti-th .sel-sm select,
       .tray.xcompact .ti-th-fix {
         padding: 3px 20px 3px 7px;
@@ -638,14 +633,8 @@
         width: 100%;
         min-width: 0;
         padding: 7px 26px 7px 10px;
-        font: 700 11px/1.2 var(--mono);
-        color: var(--th-ink);
-        border-color: #ead8b3;
-        background: #fffcf5;
+        font: 700 11.5px/1.25 var(--sans);
         border-radius: 8px;
-      }
-      .sel-sm select:hover {
-        border-color: var(--th);
       }
       .sel-sm::after {
         right: 10px;
@@ -1007,13 +996,7 @@
         flex: 1;
         min-width: 0;
       }
-      .plan-sel select {
-        font: 700 11.5px/1 var(--sans);
-        color: var(--ink);
-        border-color: var(--line);
-        background: var(--surface);
-        padding: 7px 26px 7px 10px;
-      }
+
       .tp-menu {
         flex: none;
         width: 28px;
@@ -1084,15 +1067,7 @@
         gap: 8px;
         margin-bottom: 14px;
       }
-      .sg-bar select {
-        width: 100%;
-        min-width: 0;
-        font: 700 12px/1 var(--sans);
-        color: var(--ink);
-        border-color: var(--line);
-        background: var(--surface);
-        padding: 10px 26px 10px 11px;
-      }
+
       .sg-head {
         display: flex;
         align-items: center;
@@ -1315,13 +1290,7 @@
         gap: 8px;
         min-width: 0;
       }
-      .cmp-side .sel-sm select {
-        font: 700 12px/1.2 var(--sans);
-        color: var(--ink);
-        border-color: var(--line);
-        background: var(--surface);
-        padding: 8px 26px 8px 11px;
-      }
+
       .cmp-stats {
         display: flex;
         flex-wrap: wrap;
@@ -2242,6 +2211,35 @@
         .sg-list.two {
           grid-template-columns: 1fr;
         }
+        .sg-bar {
+          grid-template-columns: 1fr;
+        }
+        .sg-bar .sel:last-child {
+          grid-column: auto;
+        }
+        .sg-head {
+          flex-wrap: wrap;
+          row-gap: 4px;
+        }
+        .sg-head .m-lb,
+        .sg-head button,
+        .sg-hint {
+          white-space: nowrap;
+        }
+        .modal .m-foot {
+          flex-wrap: wrap;
+          gap: 7px;
+        }
+        .modal .m-foot .btn {
+          flex: 1 1 auto;
+          justify-content: center;
+          padding: 9px 10px;
+          font-size: 12.5px;
+          white-space: nowrap;
+        }
+        .sg-pi span {
+          font-size: 11.5px;
+        }
         .sg-cols {
           grid-template-columns: minmax(0, 1fr);
           gap: 4px;
@@ -2269,6 +2267,9 @@
         }
         .brand {
           flex: 1;
+        }
+        .spacer {
+          display: none; /* nhường hết chỗ cho tên app, không chia đôi với brand */
         }
         .brand h1 {
           font-size: 15px;
@@ -2444,6 +2445,21 @@
 
       /* ---------- Điện thoại nhỏ (≤320px) ---------- */
       @media (max-width: 360px) {
+        .brand > div:last-child {
+          min-width: 0;
+        }
+        /* Nhãn một dòng, bộ đếm + nút xuống dòng dưới cho đỡ gãy chữ */
+        .sg-head .m-lb {
+          flex: 1 0 100%;
+        }
+        .brand .sub {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .brand h1 {
+          white-space: nowrap;
+        }
         :root {
           --rowh: 44px;
           --timew: 40px;

@@ -8,8 +8,20 @@ function fillSelect(sel, items, allLabel) {
       .map((v) => `<option value="${esc(v)}">${esc(v)}</option>`)
       .join("");
 }
+/* Màn hẹp: rút gọn "Học kỳ 1 – Năm học 2026–2027" -> "HK1 · 2026–2027" cho khỏi tràn header */
+function syncSemLabel() {
+  const sem = DATA.meta.semester || "PTIT";
+  el("semLabel").textContent =
+    window.innerWidth <= 400
+      ? sem.replace(
+          /H[ọo]c k[ỳy]\s*(\d+).*?(\d{4})\s*[–-]\s*(\d{4})/i,
+          "HK$1 · $2–$3",
+        )
+      : sem;
+}
+
 function initFilters() {
-  el("semLabel").textContent = DATA.meta.semester || "PTIT";
+  syncSemLabel();
   fillSelect(el("fKhoa"), DATA.filters.khoa, "Tất cả khóa");
   fillSelect(el("fNganh"), DATA.filters.nganh, "Tất cả ngành");
   fillSelect(el("fLop"), DATA.filters.lop, "Tất cả lớp");
