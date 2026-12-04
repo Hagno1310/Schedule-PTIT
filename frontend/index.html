@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <link rel="icon" type="image/png" href="assets/favicon.png" />
+    <title>Xếp lịch học · IU Club</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <div class="mark">
+          <img src="assets/logo.png" alt="IU Club" width="40" height="40" />
+        </div>
+        <div>
+          <h1>Xếp lịch học</h1>
+          <div class="sub">
+            <b>IU&nbsp;Club</b> · <span id="semLabel">Học kỳ · PTIT</span>
+          </div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div class="stat" id="placedStat">Đã xếp <b>0</b> lớp HP</div>
+      <button
+        class="btn icon-only hdr-mob"
+        id="filterToggle"
+        aria-label="Bộ lọc"
+        title="Bộ lọc"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 5h18M6 12h12M10 19h4" />
+        </svg>
+      </button>
+      <div class="menu-wrap" id="actionsWrap">
+        <button
+          class="btn icon-only hdr-mob"
+          id="actionsToggle"
+          aria-label="Thao tác"
+          title="Thao tác"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="5" cy="12" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="19" cy="12" r="2" />
+          </svg>
+        </button>
+        <div class="actions" id="actionsMenu">
+        <button
+          class="btn ghost danger"
+          id="clearBtn"
+          title="Xóa toàn bộ lịch đã xếp"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg
+          >Xóa hết
+        </button>
+        <label
+          class="btn"
+          id="importBtn"
+          title="Nhập lịch từ file .xlsx / .csv / .json (do ứng dụng xuất ra)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M12 15V3M8 7l4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"
+            /></svg
+          >Nhập lịch<input
+            type="file"
+            id="importFile"
+            accept=".xlsx,.csv,.json"
+            hidden
+          />
+        </label>
+        <button
+          class="btn"
+          id="dkgdBtn"
+          title="Nhập dữ liệu học phần từ file Excel DKGD của PTIT (cần chạy backend)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 4h16v16H4zM4 10h16M10 4v16" /></svg
+          >Nhập Excel
+        </button>
+        <button class="btn" id="exportBtn" title="Xuất thời khóa biểu">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M12 3v12M8 11l4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"
+            /></svg
+          >Xuất
+        </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="filters" id="filterBar">
+      <div class="fgroup" id="semGroup" style="display: none">
+        <label>Học kỳ</label>
+        <div class="sel"><select id="semSel"></select></div>
+      </div>
+      <div class="fgroup">
+        <label>Khóa</label>
+        <div class="sel"><select id="fKhoa"></select></div>
+      </div>
+      <div class="fgroup">
+        <label>Ngành</label>
+        <div class="sel"><select id="fNganh"></select></div>
+      </div>
+      <div class="fgroup">
+        <label>Lớp</label>
+        <div class="sel"><select id="fLop"></select></div>
+      </div>
+      <div class="search">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="M21 21l-4.3-4.3" />
+        </svg>
+        <input
+          id="fSearch"
+          type="text"
+          placeholder="Tìm theo tên hoặc mã môn…"
+          autocomplete="off"
+        />
+      </div>
+      <button class="chipreset" id="resetBtn">Đặt lại</button>
+    </div>
+
+    <nav class="mobtabs" id="mobtabs">
+      <button data-tab="palette" class="on">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+        </svg>
+        <span>Học phần</span>
+      </button>
+      <button data-tab="board">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"
+          />
+        </svg>
+        <span>Thời khóa biểu</span>
+      </button>
+    </nav>
+
+    <div class="stage">
+      <section class="panel palette" id="palettePanel">
+        <div class="tray" id="trayPanel">
+          <div class="tray-head">
+            <button
+              class="tray-toggle"
+              id="trayToggle"
+              title="Thu gọn / mở rộng danh sách đã chọn"
+              aria-label="Thu gọn"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+            <h2>Đã chọn <span class="tc" id="trayCount">(0)</span></h2>
+            <span class="tc" id="trayTC">0 tín chỉ</span>
+            <button class="tray-clear" id="trayClear" title="Bỏ chọn tất cả">
+              Bỏ hết
+            </button>
+          </div>
+          <div class="tray-plans" id="trayPlans">
+            <span class="tp-lb">Phương án</span>
+            <div class="sel sel-sm plan-sel">
+              <select id="planSel" title="Phương án đang xem"></select>
+            </div>
+            <button class="tp-menu" id="planMenu" title="Quản lý phương án">
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="5" cy="12" r="1.9" />
+                <circle cx="12" cy="12" r="1.9" />
+                <circle cx="19" cy="12" r="1.9" />
+              </svg>
+            </button>
+          </div>
+          <div class="tray-list" id="trayList"></div>
+        </div>
+        <div
+          class="tray-resize"
+          id="trayResize"
+          title="Kéo để đổi chiều cao · nhấp đúp để tự động"
+        ></div>
+        <div class="phead">
+          <h2>Học phần</h2>
+          <span class="count" id="paletteCount">0 lớp HP</span>
+          <button
+            class="pbtn"
+            id="suggestBtn"
+            title="Tự xếp lịch từ các môn bạn cần học"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.6 6.4L22 12l-6.4 2.6L13 21l-2.6-6.4L4 12l6.4-2.6L13 3z"
+              />
+            </svg>
+            Gợi ý lịch
+          </button>
+        </div>
+        <div class="plist" id="plist"></div>
+      </section>
+
+      <section class="panel board hide" id="boardPanel">
+        <div class="board-scroll" id="boardScroll">
+          <div class="board-tools">
+            <div class="legend">
+              <span class="lg"
+                ><span class="sw" style="background: var(--lt)"></span>Lý
+                thuyết</span
+              >
+              <span class="lg"
+                ><span class="sw" style="background: var(--th)"></span>Thực
+                hành</span
+              >
+              <span class="lg"
+                ><span class="sw" style="background: var(--onl)"></span
+                >Online</span
+              >
+            </div>
+            <div class="wk">
+              <span class="wk-lb">Tuần</span>
+              <button id="wkPrev" title="Tuần trước">◀</button>
+              <div class="sel"><select id="wkSel"></select></div>
+              <button id="wkNext" title="Tuần sau">▶</button>
+            </div>
+          </div>
+          <div class="conflict-banner" id="conflictBanner">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path
+                d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+              />
+            </svg>
+            <span id="conflictText"></span>
+          </div>
+          <div class="conflict-banner soft" id="softBanner">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v5M12 16h.01" />
+            </svg>
+            <span id="softText"></span>
+          </div>
+          <div class="grid" id="grid">
+            <div class="ghead" id="ghead"></div>
+            <div class="gbody" id="gbody">
+              <div class="rows" id="rows"></div>
+              <div class="board-empty" id="boardEmpty">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                >
+                  <path
+                    d="M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"
+                  />
+                </svg>
+                <b>Chưa có lớp học phần nào</b>
+                <div class="be-hint be-desktop">
+                  Kéo thẻ học phần từ bên trái thả vào đây,<br />hoặc bấm vào
+                  thẻ để thêm.
+                </div>
+                <div class="be-hint be-mobile">
+                  Mở tab Học phần rồi bấm vào thẻ để thêm vào lịch.
+                </div>
+              </div>
+              <div class="layer" id="layer"></div>
+            </div>
+          </div>
+          <div class="credit">
+            Thực hiện bởi <b>IU&nbsp;Club</b> · Dữ liệu lịch giảng dạy PTIT ·
+            Học kỳ 1 – 2026–2027
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="pop" id="pop"></div>
+    <div class="modal-overlay" id="modalOverlay">
+      <div class="modal" id="modalBox"></div>
+    </div>
+
+    <script>
+      // Uu tien du lieu tu backend (/api/schedule); khong co thi dung du lieu nhung san.
+      (async () => {
+        const files = [
+          "util", "data", "state", "plans", "modal", "palette",
+          "tray", "board", "warnings", "suggest", "export", "import", "main",
+        ];
+        try {
+          const sem = localStorage.getItem("ptit-sem") || "";
+          const r = await fetch(
+            "api/schedule" + (sem ? "?sem=" + encodeURIComponent(sem) : ""),
+            { cache: "no-store" },
+          );
+          if (r.ok) window.__SCHEDULE__ = await r.json();
+        } catch (e) {}
+        if (!window.__SCHEDULE__) files.unshift("embedded-data");
+        for (const f of files) {
+          const s = document.createElement("script");
+          s.src = "js/" + f + ".js";
+          s.async = false; // giu dung thu tu thuc thi
+          document.body.appendChild(s);
+        }
+      })();
+    </script>
+  </body>
+</html>
