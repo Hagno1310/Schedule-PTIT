@@ -24,7 +24,7 @@ function sgOptions(maMon, f) {
       options.push({ id: c.id, to: g ? g.to : null, c, sessions });
     }
   }
-  options.push({ skip: true, sessions: [] });
+  options.push({ skip: true, maMon, sessions: [] });
   return { maMon, options };
 }
 
@@ -54,9 +54,22 @@ function sgMetrics(picks) {
   };
 }
 
-function sgScore(picks, criterion) {
+/* prio: Map maMon -> hang uu tien (0 = cao nhat). Bo mon uu tien cao bi phat nang hon
+   nen bo xep lich se uu tien giu mon dau danh sach, bo dan tu cuoi len. */
+function sgSkipCost(picks, prio) {
+  let c = 0;
+  const n = prio ? prio.size : 0;
+  for (const p of picks) {
+    if (!p.skip) continue;
+    const rank = prio && prio.has(p.maMon) ? prio.get(p.maMon) : n;
+    c += 10000 + 2000 * (n - rank);
+  }
+  return c;
+}
+
+function sgScore(picks, criterion, prio) {
   const m = sgMetrics(picks);
-  const base = 10000 * m.skips;
+  const base = sgSkipCost(picks, prio);
   if (criterion === "early") m.total = base + 100 * m.early + 10 * m.days + m.gaps;
   else if (criterion === "compact") m.total = base + 10 * m.gaps + 20 * m.days;
   else m.total = base + 100 * m.days + m.gaps + 2 * m.early; // "days"
@@ -64,28 +77,48 @@ function sgScore(picks, criterion) {
 }
 
 // ponytail: quay lui (backtracking) co cat nhanh + tran thoi gian; voi >15 mon se dung som
-// va tra ban tot nhat tim duoc. Neu can toi uu that su thi doi sang CP-SAT/ILP chay o backend.
-function sgSolve(mons, criterion, f) {
+// va tra cac ban tot nhat tim duoc. Neu can toi uu that su thi doi sang CP-SAT/ILP chay o backend.
+const SG_KEEP = 8; // giu bao nhieu phuong an khac nhau de nguoi dung lat xem
+
+function sgKey(picks) {
+  return picks
+    .map((p) => (p.skip ? "-" : p.id + "/" + (p.to || "")))
+    .sort()
+    .join("|");
+}
+
+function sgSolve(mons, criterion, f, prio) {
   const list = mons
     .map((m) => sgOptions(m, f))
     .filter((o) => o.options.length > 1);
   list.sort((a, b) => a.options.length - b.options.length);
   const t0 = performance.now();
-  let best = null,
-    nodes = 0,
+  let nodes = 0,
     stopped = false;
+  const sols = [], // top-K, sap xep theo diem tang dan
+    seen = new Set();
+  const worst = () => (sols.length ? sols[sols.length - 1].sc.total : Infinity);
+  prio = prio || new Map(mons.map((m, i) => [m, i])); // mac dinh: thu tu truyen vao
+  const keep = (sc) => {
+    const key = sgKey(picks);
+    if (seen.has(key)) return;
+    if (sols.length >= SG_KEEP && sc.total >= worst()) return;
+    seen.add(key);
+    sols.push({ picks: picks.slice(), sc, key });
+    sols.sort((a, b) => a.sc.total - b.sc.total);
+    if (sols.length > SG_KEEP) seen.delete(sols.pop().key);
+  };
   const picks = [],
     used = {}; // gom buoi da xep theo Thu -> chi so sanh trong cung ngay
   const put = (s) => (used[s.thu] = used[s.thu] || []).push(s);
-  function rec(i, skips) {
+  function rec(i, cost) {
     if (stopped) return;
     if ((++nodes & 1023) === 0 && performance.now() - t0 > SG_MS) stopped = true;
     if (nodes > SG_LIMIT) stopped = true;
-    // nhanh nay da bo qua nhieu mon hon ban tot nhat -> khong the thang
-    if (best && skips * 10000 >= best.sc.total) return;
+    // chi phi bo mon da vuot ban kem nhat dang giu -> nhanh nay khong the vao top
+    if (sols.length >= SG_KEEP && cost >= worst()) return;
     if (i === list.length) {
-      const sc = sgScore(picks, criterion);
-      if (!best || sc.total < best.sc.total) best = { picks: picks.slice(), sc };
+      keep(sgScore(picks, criterion, prio));
       return;
     }
     for (const o of list[i].options) {
@@ -94,13 +127,26 @@ function sgSolve(mons, criterion, f) {
         continue;
       picks.push(o);
       const marks = o.sessions.map((s) => (put(s), s.thu));
-      rec(i + 1, skips + (o.skip ? 1 : 0));
+      rec(
+        i + 1,
+        cost +
+          (o.skip
+            ? 10000 + 2000 * (prio.size - (prio.has(o.maMon) ? prio.get(o.maMon) : prio.size))
+            : 0),
+      );
       for (const thu of marks) used[thu].pop();
       picks.pop();
     }
   }
   rec(0, 0);
-  return { best, nodes, stopped, ms: Math.round(performance.now() - t0), list };
+  return {
+    best: sols[0] || null,
+    sols,
+    nodes,
+    stopped,
+    ms: Math.round(performance.now() - t0),
+    list,
+  };
 }
 
 /* ---------------- Giao dien ---------------- */
@@ -145,16 +191,27 @@ const SG_IC = {
   compact: '<path d="M4 7h16v4H4zM4 15h10v4H4z"/>',
 };
 
-function openSuggestModal() {
-  // mac dinh theo thanh loc dang bat, nhung sua duoc ngay trong modal
-  const f = { khoa: filt.khoa, nganh: filt.nganh, lop: filt.lop };
-  const chosen = new Set(
-    state.added
-      .map((a) => byId[a.id])
-      .filter(Boolean)
-      .map((c) => c.maMon),
-  );
-  let criterion = "days";
+/* preset: mo lai tu man ket qua (nut "Chọn lại") -> giu nguyen bo loc, mon da tick, tieu chi */
+function openSuggestModal(preset) {
+  if (!preset || !Array.isArray(preset.order)) preset = null; // chong bi truyen nham event
+  const f = preset
+    ? { ...preset.f }
+    : { khoa: filt.khoa, nganh: filt.nganh, lop: filt.lop };
+  // order = thu tu uu tien (dau danh sach = giu bang moi gia); chosen suy ra tu order
+  const order = preset
+    ? [...preset.order]
+    : [
+        ...new Set(
+          state.added
+            .map((a) => byId[a.id])
+            .filter(Boolean)
+            .map((c) => c.maMon),
+        ),
+      ];
+  const chosen = new Set(order);
+  const tenOf = {};
+  for (const c of COURSES) if (!tenOf[c.maMon]) tenOf[c.maMon] = c.ten;
+  let criterion = (preset && preset.criterion) || "days";
 
   openModal(
     `<h3>Gợi ý xếp lịch</h3>
@@ -164,18 +221,30 @@ function openSuggestModal() {
        <div class="sel sel-sm"><select id="sgNganh"></select></div>
        <div class="sel sel-sm"><select id="sgLop"></select></div>
      </div>
-     <div class="sg-head">
-       <span class="m-lb">Môn cần học</span>
-       <span class="sg-n" id="sgCount"></span>
-       <span class="sp"></span>
-       <button id="sgAll">Chọn hết</button><button id="sgNone">Bỏ hết</button>
+     <div class="sg-cols">
+       <div>
+         <div class="sg-head">
+           <span class="m-lb">Môn cần học</span>
+           <span class="sg-n" id="sgCount"></span>
+           <span class="sp"></span>
+           <button id="sgAll">Chọn hết</button><button id="sgNone">Bỏ hết</button>
+         </div>
+         <div class="sg-list" id="sgList"></div>
+       </div>
+       <div>
+         <div class="sg-head">
+           <span class="m-lb">Thứ tự ưu tiên</span>
+           <span class="sp"></span>
+           <span class="sg-hint">môn cuối bị bỏ trước</span>
+         </div>
+         <ol class="sg-list sg-prio" id="sgOrder"></ol>
+       </div>
      </div>
-     <div class="sg-list two" id="sgList"></div>
-     <div class="sg-head"><span class="m-lb">Ưu tiên</span></div>
+     <div class="sg-head"><span class="m-lb">Ưu tiên xếp</span></div>
      <div class="m-formats three">
-       <button class="m-fmt on" data-k="days">${SVG(SG_IC.days)}Ít ngày đến trường</button>
-       <button class="m-fmt" data-k="early">${SVG(SG_IC.early)}Không học tiết 1</button>
-       <button class="m-fmt" data-k="compact">${SVG(SG_IC.compact)}Ít tiết trống</button>
+       <button class="m-fmt ${criterion === "days" ? "on" : ""}" data-k="days">${SVG(SG_IC.days)}Ít ngày đến trường</button>
+       <button class="m-fmt ${criterion === "early" ? "on" : ""}" data-k="early">${SVG(SG_IC.early)}Không học tiết 1</button>
+       <button class="m-fmt ${criterion === "compact" ? "on" : ""}" data-k="compact">${SVG(SG_IC.compact)}Ít tiết trống</button>
      </div>
      <div class="m-foot"><button class="btn" id="mCancel">Hủy</button>
      <button class="btn primary" id="mOk">Xếp thử</button></div>`,
@@ -195,6 +264,53 @@ function openSuggestModal() {
     if (f.lop && !lops.includes(f.lop)) f.lop = "";
     el("sgLop").innerHTML = sgOpt(lops, f.lop, "Tất cả lớp");
   }
+  function renderOrder() {
+    el("sgOrder").innerHTML = order.length
+      ? order
+          .map(
+            (m, i) =>
+              `<li class="sg-pi"><b>${i + 1}</b><span>${esc(tenOf[m] || m)}</span>
+               <button data-mv="${i}" data-d="-1" title="Lên" ${i === 0 ? "disabled" : ""}>▲</button>
+               <button data-mv="${i}" data-d="1" title="Xuống" ${i === order.length - 1 ? "disabled" : ""}>▼</button>
+               <button data-rm="${esc(m)}" title="Bỏ chọn" class="x">×</button></li>`,
+          )
+          .join("")
+      : `<div class="sg-empty">Chưa chọn môn nào.</div>`;
+    el("sgOrder")
+      .querySelectorAll("[data-mv]")
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            const i = +b.dataset.mv,
+              j = i + +b.dataset.d;
+            if (j < 0 || j >= order.length) return;
+            [order[i], order[j]] = [order[j], order[i]];
+            renderOrder();
+          }),
+      );
+    el("sgOrder")
+      .querySelectorAll("[data-rm]")
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            setChosen(b.dataset.rm, false);
+            const box = boxes().find((x) => x.value === b.dataset.rm);
+            if (box) box.checked = false;
+            count();
+          }),
+      );
+  }
+  function setChosen(maMon, on) {
+    if (on) {
+      chosen.add(maMon);
+      if (!order.includes(maMon)) order.push(maMon);
+    } else {
+      chosen.delete(maMon);
+      const i = order.indexOf(maMon);
+      if (i >= 0) order.splice(i, 1);
+    }
+    renderOrder();
+  }
   function renderList() {
     const mons = sgMonList(f);
     el("sgList").innerHTML = mons.length
@@ -208,11 +324,12 @@ function openSuggestModal() {
     boxes().forEach(
       (b) =>
         (b.onchange = () => {
-          b.checked ? chosen.add(b.value) : chosen.delete(b.value);
+          setChosen(b.value, b.checked);
           count();
         }),
     );
     count();
+    renderOrder();
   }
 
   fillFilters();
@@ -235,14 +352,14 @@ function openSuggestModal() {
   el("sgAll").onclick = () => {
     boxes().forEach((b) => {
       b.checked = true;
-      chosen.add(b.value);
+      setChosen(b.value, true);
     });
     count();
   };
   el("sgNone").onclick = () => {
     boxes().forEach((b) => {
       b.checked = false;
-      chosen.delete(b.value);
+      setChosen(b.value, false);
     });
     count();
   };
@@ -260,32 +377,41 @@ function openSuggestModal() {
     );
   el("mCancel").onclick = closeModal;
   el("mOk").onclick = () => {
-    const list = boxes()
-      .filter((b) => b.checked)
-      .map((b) => b.value);
-    if (!list.length) {
+    if (!order.length) {
       alert("Hãy chọn ít nhất một môn.");
       return;
     }
     el("mOk").textContent = "Đang xếp…";
     el("mOk").disabled = true;
-    setTimeout(() => showSuggestResult(list, criterion, f), 20);
+    setTimeout(() => showSuggestResult([...order], criterion, f), 20);
   };
 }
 
 function showSuggestResult(mons, criterion, f) {
-  const { best, nodes, stopped, ms } = sgSolve(mons, criterion, f);
-  if (!best) {
+  // mons theo dung thu tu uu tien nguoi dung sap
+  const prio = new Map(mons.map((m, i) => [m, i]));
+  const { sols, nodes, stopped, ms } = sgSolve(mons, criterion, f, prio);
+  if (!sols.length) {
     openModal(
       `<h3>Không xếp được</h3><p class="m-note">Không tìm thấy tổ hợp nào. Thử bỏ bớt môn, hoặc nới bộ lọc Khóa / Ngành / Lớp.</p>
-       <div class="m-foot"><button class="btn primary" id="mCancel">Đóng</button></div>`,
+       <div class="m-foot"><button class="btn" id="mCancel">Đóng</button>
+       <button class="btn primary" id="mBack">Chọn lại</button></div>`,
     );
     el("mCancel").onclick = closeModal;
+    el("mBack").onclick = () =>
+      openSuggestModal({ order: mons, criterion, f });
     return;
   }
-  const ok = best.picks.filter((p) => !p.skip);
-  const skipped = best.picks.filter((p) => p.skip);
-  const m = best.sc;
+  renderSuggestResult({ sols, nodes, stopped, ms, mons, criterion, f }, 0);
+}
+
+/* Hien 1 trong cac phuong an tim duoc; "Phương án khác" lat sang ban ke tiep */
+function renderSuggestResult(R, idx) {
+  const cur = R.sols[idx];
+  const ok = cur.picks.filter((p) => !p.skip);
+  const skipped = cur.picks.filter((p) => p.skip);
+  const m = cur.sc;
+  const f = R.f;
   const tc = ok.reduce((n, p) => n + (p.c.soTC || 0), 0);
   const scope = [f && f.khoa && "K" + f.khoa, f && f.nganh, f && f.lop]
     .filter(Boolean)
@@ -297,9 +423,10 @@ function showSuggestResult(mons, criterion, f) {
       ...p.c.lt,
       ...(p.to ? p.c.th.find((g) => g.to === p.to).sessions : []),
     ]);
+  const more = R.sols.length > 1;
   openModal(
-    `<h3>Phương án gợi ý</h3>
-     <div class="sg-stats" title="Đã thử ${nodes.toLocaleString("vi")} tổ hợp trong ${ms} ms">
+    `<h3>Phương án gợi ý <span class="sg-idx">${idx + 1}/${R.sols.length}</span></h3>
+     <div class="sg-stats" title="Đã thử ${R.nodes.toLocaleString("vi")} tổ hợp trong ${R.ms} ms${R.stopped ? " (dừng sớm ở mức giới hạn)" : ""}">
        ${pill(ok.length, "lớp HP", "on")}${pill(tc, "tín chỉ", "on")}${pill(m.days, "ngày đến trường")}${pill(m.early, "buổi tiết 1")}${pill(m.gaps, "tiết trống")}
        ${scope ? `<span class="sg-pill scope">${esc(scope)}</span>` : ""}
      </div>
@@ -311,14 +438,23 @@ function showSuggestResult(mons, criterion, f) {
        .join("")}</div>
      ${
        skipped.length
-         ? `<p class="m-note warn">Không nhét vừa ${skipped.length} môn — mọi nhóm đều trùng với các môn khác.</p>`
+         ? `<p class="m-note warn">Phải bỏ ${skipped.length} môn (ưu tiên thấp nhất): ${skipped
+             .map((p) => esc(sgTen(p.maMon)))
+             .join(", ")} — mọi nhóm đều trùng với các môn khác.</p>`
          : ""
      }
-     <div class="m-foot"><button class="btn" id="mCancel">Chọn lại</button>
-     <button class="btn primary" id="mOk">Lưu thành phương án mới</button></div>`,
+     <div class="m-foot">
+       <button class="btn" id="mBack">Chọn lại môn</button>
+       <button class="btn" id="mNext" ${more ? "" : "disabled title='Chỉ tìm được một phương án'"}>Phương án khác</button>
+       <button class="btn primary" id="mOk">Lưu phương án này</button>
+     </div>`,
     true,
   );
-  el("mCancel").onclick = closeModal;
+  el("mBack").onclick = () =>
+    openSuggestModal({ order: R.mons, criterion: R.criterion, f: R.f });
+  if (more)
+    el("mNext").onclick = () =>
+      renderSuggestResult(R, (idx + 1) % R.sols.length);
   el("mOk").onclick = () => {
     closeModal();
     addPlan(
@@ -330,4 +466,10 @@ function showSuggestResult(mons, criterion, f) {
       ok.map((p) => ({ id: p.id, to: p.to })),
     );
   };
+}
+
+/* Ten mon tu ma mon (dung cho thong bao bo mon) */
+function sgTen(maMon) {
+  const c = COURSES.find((x) => x.maMon === maMon);
+  return c ? c.ten : maMon;
 }

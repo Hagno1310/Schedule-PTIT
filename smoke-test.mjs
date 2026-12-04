@@ -31,7 +31,7 @@ g.addEventListener = () => {}; g.removeEventListener = () => {};
 g.window = g; g.globalThis = g;
 const ctx = vm.createContext(g);
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'frontend', 'js') + path.sep;
-const files = ['embedded-data','util','data','state','plans','modal','palette','tray','board','warnings','suggest','export','import','main'];
+const files = ['embedded-data','util','data','state','plans','modal','palette','tray','board','warnings','suggest','compare','export','import','main'];
 for (const f of files) {
   try { vm.runInContext(fs.readFileSync(dir + f + '.js', 'utf8'), ctx, { filename: f + '.js' }); }
   catch (e) { console.log('LOI o ' + f + '.js: ' + e.message); process.exit(1); }

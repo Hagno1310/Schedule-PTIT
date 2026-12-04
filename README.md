@@ -27,7 +27,8 @@ Schedule_PTIT/
 │       ├── tray.js          #   ô "Đã chọn"
 │       ├── board.js         #   thời khóa biểu, popover, kéo–thả
 │       ├── warnings.js      #   cảnh báo mềm (tiết liền, đổi nhà, vượt TC)
-│       ├── suggest.js       #   gợi ý tự xếp lịch (backtracking)
+│       ├── suggest.js       #   gợi ý tự xếp lịch (backtracking, top-8 phương án)
+│       ├── compare.js       #   so sánh 2 phương án bằng 2 lịch thu nhỏ
 │       ├── export.js        #   xuất xlsx / ics / png / json / link chia sẻ
 │       ├── import.js        #   nhập lịch đã xuất + nhập Excel DKGD
 │       └── main.js          #   gắn sự kiện + khởi động
@@ -85,9 +86,10 @@ Chỉ cần đưa **thư mục `frontend/`** lên hosting tĩnh (Netlify Drop / 
 - **Chọn tổ thực hành** ngay trong ô "Đã chọn"; tổ bị trùng sẽ khóa, tự chọn tổ còn trống.
 - **Gộp buổi liền kề** cùng phòng (tiết 1–2 + tiết 3 → tiết 1–3).
 - **Chặn trùng lịch** có xét cả tuần học.
+- **Kéo đổi bề ngang khung trái** (thanh dọc giữa hai khung, nhấp đúp để đặt lại) và kéo đổi chiều cao khung *Đã chọn*.
 - **Xem theo tuần** 1–17, tiêu đề mỗi Thứ hiện ngày thực tế.
-- **Nhiều phương án**: lưu song song vài bộ lịch, đổi qua lại để so sánh rồi chốt (ô chọn trong khung *Đã chọn*).
-- **Gợi ý tự xếp lịch**: chọn các môn cần học → máy thử mọi tổ hợp nhóm / tổ TH không trùng, ưu tiên *ít ngày đến trường* / *không học tiết 1* / *ít tiết trống*, rồi lưu thành phương án mới.
+- **Nhiều phương án**: lưu song song vài bộ lịch, đổi qua lại rồi chốt (ô chọn trong khung *Đã chọn*). Menu **⋯ → So sánh 2 phương án**: hai thời khóa biểu thu nhỏ nằm hai bên, nút đổi tuần ở giữa, chỉ số nào tốt hơn được tô xanh.
+- **Gợi ý tự xếp lịch**: chọn các môn cần học → máy thử mọi tổ hợp nhóm / tổ TH không trùng, ưu tiên *ít ngày đến trường* / *không học tiết 1* / *ít tiết trống*, rồi lưu thành phương án mới; bấm *Phương án khác* để xem các cách xếp khác (giữ 8 bản). Có **thứ tự ưu tiên môn** (kéo lên/xuống bằng ▲▼): khi không nhét vừa hết, máy bỏ môn ở cuối danh sách trước và giữ bằng được môn trên đầu.
 - **Cảnh báo mềm** (không chặn): học ≥5 tiết liền, đổi nhà mà không kịp nghỉ, vượt trần 24 TC, tuần phải đến trường cả 6 ngày.
 - **Xuất**: Excel `.xlsx`, **lịch `.ics`** (nạp vào Google/Apple Calendar, nhắc trước 15 phút), ảnh PNG, `.json`, In/PDF, **link chia sẻ** (lựa chọn nằm trong link, không cần gửi file). **Nhập lại** `.xlsx`/`.csv`/`.json` đã xuất để xem lịch của bạn bè.
 - **Sỹ số** lớp học phần hiện trên thẻ, trong popover và ô *Đã chọn* (lấy từ cột *Sỹ số* của file DKGD).

@@ -1,7 +1,9 @@
 /* Modal dung chung */
 /* ---------------- Modal dùng chung ---------------- */
 function openModal(html, wide) {
-  el("modalBox").classList.toggle("wide", !!wide); // modal rộng cho nội dung 2 cột
+  // wide = true -> .wide (720px) | "xwide" -> .xwide (1060px, dùng cho so sánh)
+  el("modalBox").classList.toggle("wide", wide === true);
+  el("modalBox").classList.toggle("xwide", wide === "xwide");
   el("modalBox").innerHTML = html;
   el("modalOverlay").classList.add("show");
 }

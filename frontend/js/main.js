@@ -30,7 +30,7 @@ el("trayClear").onclick = () => {
 };
 
 el("exportBtn").onclick = openExportModal;
-el("suggestBtn").onclick = openSuggestModal;
+el("suggestBtn").onclick = () => openSuggestModal(); // không truyền event vào preset
 el("planSel").onchange = (e) => switchPlan(parseInt(e.target.value, 10));
 el("planMenu").onclick = openPlanMenu;
 el("importFile").onchange = (e) => {
@@ -72,11 +72,87 @@ let rz;
 window.addEventListener("resize", () => {
   clearTimeout(rz);
   rz = setTimeout(() => {
+    if (state.sideW) setSideW(state.sideW, false); // ép lại giới hạn theo cỡ cửa sổ mới
     renderBoard();
     fitTray();
   }, 120);
 });
 
+
+/* ---------------- Kéo đổi bề ngang khung trái ---------------- */
+const SIDE_MIN = 280; // hẹp hơn nữa thì tiêu đề khung trái bị gãy dòng
+const sideMax = () => Math.min(620, Math.round(window.innerWidth * 0.55));
+function setSideW(px, save_) {
+  const w = Math.max(SIDE_MIN, Math.min(sideMax(), Math.round(px)));
+  document.documentElement.style.setProperty("--sidew", w + "px");
+  if (save_) {
+    state.sideW = w;
+    save();
+  }
+  return w;
+}
+(function () {
+  const bar = el("sideResize");
+  if (!bar) return;
+  if (state.sideW) setSideW(state.sideW);
+  let dragging = false,
+    raf = 0;
+  const apply = (x) => {
+    const left = el("palettePanel").getBoundingClientRect().left;
+    setSideW(x - left, false);
+    if (!raf)
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        renderBoard(); // khối trên lưới đặt theo pixel -> phải vẽ lại
+      });
+  };
+  const stop = () => {
+    if (!dragging) return;
+    dragging = false;
+    bar.classList.remove("on");
+    document.body.style.userSelect = "";
+    document.body.style.cursor = "";
+    state.sideW = parseInt(
+      getComputedStyle(document.documentElement).getPropertyValue("--sidew"),
+      10,
+    );
+    save();
+    renderBoard();
+  };
+  bar.addEventListener("mousedown", (e) => {
+    dragging = true;
+    bar.classList.add("on");
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "col-resize";
+    e.preventDefault();
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (dragging) apply(e.clientX);
+  });
+  window.addEventListener("mouseup", stop);
+  bar.addEventListener(
+    "touchstart",
+    () => {
+      dragging = true;
+      bar.classList.add("on");
+    },
+    { passive: true },
+  );
+  window.addEventListener(
+    "touchmove",
+    (e) => {
+      if (dragging) apply(e.touches[0].clientX);
+    },
+    { passive: true },
+  );
+  window.addEventListener("touchend", stop);
+  bar.addEventListener("dblclick", () => {
+    document.documentElement.style.removeProperty("--sidew");
+    delete state.sideW;
+    save();
+    renderBoard();
+  });
+})();
 
 /* ---------------- Chọn học kỳ (chỉ hiện khi backend có nhiều kỳ) ---------------- */
 function initSemesters() {

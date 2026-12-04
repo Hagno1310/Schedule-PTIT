@@ -274,6 +274,12 @@
         <div class="plist" id="plist"></div>
       </section>
 
+      <div
+        class="side-resize"
+        id="sideResize"
+        title="Kéo để đổi bề ngang · nhấp đúp để đặt lại"
+      ></div>
+
       <section class="panel board hide" id="boardPanel">
         <div class="board-scroll" id="boardScroll">
           <div class="board-tools">
@@ -368,7 +374,8 @@
       (async () => {
         const files = [
           "util", "data", "state", "plans", "modal", "palette",
-          "tray", "board", "warnings", "suggest", "export", "import", "main",
+          "tray", "board", "warnings", "suggest", "compare",
+          "export", "import", "main",
         ];
         try {
           const sem = localStorage.getItem("ptit-sem") || "";

@@ -57,6 +57,7 @@ function openPlanMenu() {
      <p class="m-note">Đang có <b>${state.plans.length}</b> phương án · phương án này <b>${p.added.length}</b> lớp HP · <b>${planTC(p.added)}</b> tín chỉ.</p>
      <div class="m-actions">
        <button class="m-act" id="plNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Tạo phương án trống</button>
+       <button class="m-act" id="plCmp" ${state.plans.length < 2 ? "disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>So sánh 2 phương án</button>
        <button class="m-act" id="plCopy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>Nhân bản phương án này</button>
        <button class="m-act danger" id="plDel" ${state.plans.length < 2 ? "disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>Xóa phương án này</button>
      </div>
@@ -72,6 +73,11 @@ function openPlanMenu() {
       renderAll();
     }
     closeModal();
+  };
+  el("plCmp").onclick = () => {
+    if (state.plans.length < 2) return;
+    closeModal();
+    openCompareModal();
   };
   el("plNew").onclick = () => {
     closeModal();

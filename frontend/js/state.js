@@ -95,6 +95,6 @@ function renderAll() {
   renderPlans();
   renderPalette();
   renderTray();
+  renderWarnings(); // chạy trước renderBoard: banner đổi chiều cao thì lưới mới đo đúng
   renderBoard();
-  renderWarnings();
 }

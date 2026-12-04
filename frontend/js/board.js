@@ -25,9 +25,9 @@ ${DAYS.map(() => `<div class="slot"></div>`).join("")}</div>`;
   el("rows").innerHTML = rows;
   el("gbody").style.height = MAXTIET * getRowH() + "px";
 }
-function placedBlocks() {
+function placedBlocks(added) {
   const out = [];
-  for (const a of state.added) {
+  for (const a of added || state.added) {
     const c = byId[a.id];
     if (!c) continue;
     for (const s of c.lt)
@@ -119,8 +119,8 @@ function mergeContiguous(blocks) {
   }
   return out;
 }
-function currentBlocks(week) {
-  let b = placedBlocks();
+function currentBlocks(week, added) {
+  let b = placedBlocks(added);
   if (week > 0)
     b = b.filter(
       (x) => !x.s.tuan || !x.s.tuan.length || x.s.tuan.includes(week),
