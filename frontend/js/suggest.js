@@ -264,6 +264,9 @@ function openSuggestModal(preset) {
             .map((c) => c.maMon),
         ),
       ];
+  // lịch trống mà đã biết khóa + ngành: chọn sẵn cả ngành, người dùng chỉ việc bỏ bớt
+  if (!preset && !order.length && f.khoa && f.nganh)
+    order.push(...sgMonList(f).map((m) => m.maMon));
   const chosen = new Set(order);
   const tenOf = {};
   for (const c of COURSES) if (!tenOf[c.maMon]) tenOf[c.maMon] = c.ten;
@@ -272,7 +275,7 @@ function openSuggestModal(preset) {
 
   openModal(
     `<h3>Gợi ý xếp lịch</h3>
-     <p class="m-note">Chọn môn cần học — máy thử mọi tổ hợp nhóm / tổ TH để không trùng lịch.</p>
+     <p class="m-note">Chọn môn cần học — app tự tìm các nhóm không trùng giờ.</p>
      <div class="sg-bar">
        <div class="sel sel-sm"><select id="sgKhoa" aria-label="Khóa"></select></div>
        <div class="sel sel-sm"><select id="sgNganh" aria-label="Ngành"></select></div>
@@ -443,7 +446,7 @@ function openSuggestModal(preset) {
   el("mCancel").onclick = closeModal;
   el("mOk").onclick = () => {
     if (!order.length) {
-      alert("Hãy chọn ít nhất một môn.");
+      showToast("Hãy chọn ít nhất một môn.");
       return;
     }
     el("mOk").textContent = "Đang xếp…";

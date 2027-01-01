@@ -1,4 +1,24 @@
 /* Modal dung chung */
+/* ---------------- Thông báo ngắn ở đáy màn hình ---------------- */
+let toastTimer;
+function showToast(msg, undo) {
+  const t = el("toast");
+  t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button">Hoàn tác</button>' : ""}`;
+  t.classList.add("show");
+  const hide = () => t.classList.remove("show");
+  const arm = () => {
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hide, 7000);
+  };
+  arm();
+  t.onmouseenter = t.onfocusin = () => clearTimeout(toastTimer);
+  t.onmouseleave = t.onfocusout = arm;
+  if (undo)
+    t.querySelector("button").onclick = () => {
+      hide();
+      undo();
+    };
+}
 /* ---------------- Modal dùng chung ---------------- */
 let modalOpener = null; // trả focus về nút đã mở modal khi đóng
 function openModal(html, wide) {
@@ -9,6 +29,8 @@ function openModal(html, wide) {
   el("modalBox").innerHTML = html;
   const h = el("modalBox").querySelector("h3");
   el("modalBox").setAttribute("aria-label", h ? h.textContent.trim() : "");
+  // nút Back của điện thoại đóng cửa sổ thay vì thoát trang
+  if (!(history.state && history.state.modal)) history.pushState({ modal: 1 }, "");
   el("modalOverlay").classList.add("show");
   el("modalBox").scrollTop = 0;
   el("modalBox").focus({ preventScroll: true });
@@ -53,6 +75,9 @@ document.addEventListener("keydown", (e) => {
     if (e.target.matches(".blk")) el("popRm").focus();
   }
 });
+window.addEventListener("popstate", () => {
+  if (el("modalOverlay").classList.contains("show")) closeModal();
+});
 function openConfirm({
   title,
   message,
@@ -70,5 +95,5 @@ function openConfirm({
     closeModal();
     onConfirm && onConfirm();
   };
-  el("mOk").focus();
+  el(danger ? "mCancel" : "mOk").focus(); // Enter lỡ tay không được xóa dữ liệu
 }

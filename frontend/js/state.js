@@ -37,12 +37,12 @@ function overlap(a, b) {
   }
   return true;
 }
-function placedSessions(excludeId) {
+function placedSessions(excludeId, excludeMon) {
   const out = [];
   for (const a of state.added) {
     if (a.id === excludeId) continue;
     const c = byId[a.id];
-    if (!c) continue;
+    if (!c || c.maMon === excludeMon) continue;
     for (const s of c.lt) out.push(s);
     if (c.th.length) {
       const g = c.th.find((g) => g.to === a.to) || c.th[0];
@@ -53,7 +53,7 @@ function placedSessions(excludeId) {
 }
 function courseStatus(c) {
   if (isAdded(c.id)) return { state: "added" };
-  const placed = placedSessions(null);
+  const placed = placedSessions(null, c.maMon); // nhóm khác của cùng môn sẽ được thay, không tính là trùng
   if (c.lt.some((s) => placed.some((p) => overlap(s, p))))
     return { state: "conflict", reason: "LT" };
   if (c.th.length) {
@@ -71,21 +71,57 @@ function courseStatus(c) {
 function toggleCourse(id) {
   isAdded(id) ? removeCourse(id) : addCourse(id);
 }
+/* Chạy fn rồi hiện thông báo kèm nút Hoàn tác (trả phương án về như trước) */
+function withUndo(msg, fn) {
+  const plan = state.plans[state.cur],
+    before = state.added.map((a) => ({ ...a }));
+  fn();
+  showToast(msg, () => {
+    if (!state.plans.includes(plan)) return;
+    plan.added = before;
+    if (state.plans[state.cur] === plan) state.added = before;
+    save();
+    renderAll();
+    closePop();
+  });
+}
+/* Các lớp đang xếp bị trùng giờ với c */
+function conflictWith(c) {
+  const mine = [...c.lt, ...c.th.flatMap((g) => g.sessions)];
+  return state.added
+    .map((a) => ({ c: byId[a.id], a }))
+    .filter((x) => x.c && x.c.maMon !== c.maMon)
+    .map(({ c: o, a }) => {
+      const g = o.th.find((t) => t.to === a.to) || o.th[0];
+      const s = [...o.lt, ...(g ? g.sessions : [])].find((p) => mine.some((m) => overlap(m, p)));
+      return s && `${o.ten} (${thuShort(s.thu)} ${tietShort(s.tietBD, s.soTiet)})`;
+    })
+    .filter(Boolean);
+}
 function addCourse(id) {
   if (isAdded(id)) return;
   const c = byId[id];
   if (!c) return;
   const st = courseStatus(c);
   if (st.state === "conflict") return;
-  state.added.push({ id, to: st.to });
-  save();
-  renderAll();
+  const old = state.added.find((a) => byId[a.id] && byId[a.id].maMon === c.maMon);
+  withUndo(
+    old ? `Đã đổi ${c.ten} sang nhóm ${c.nhom}` : `Đã thêm ${c.ten} nhóm ${c.nhom}`,
+    () => {
+      state.added = state.added.filter((a) => a !== old);
+      state.added.push({ id, to: st.to });
+      save();
+      renderAll();
+    },
+  );
 }
 function removeCourse(id) {
-  state.added = state.added.filter((a) => a.id !== id);
-  save();
-  renderAll();
-  closePop();
+  withUndo(`Đã gỡ ${byId[id] ? byId[id].ten : id}`, () => {
+    state.added = state.added.filter((a) => a.id !== id);
+    save();
+    renderAll();
+    closePop();
+  });
 }
 function setTo(id, to) {
   const a = addedEntry(id);

@@ -1462,7 +1462,7 @@
         color: var(--muted);
       }
       /* lịch xem trước làm modal dài: giữ hàng nút luôn thấy */
-      .modal:has(#sgPrev) .m-foot {
+      .modal:has(#sgPrev, #sgList) .m-foot {
         position: sticky;
         bottom: -22px; /* phủ cả phần đệm dưới của .modal */
         margin-bottom: -22px;
@@ -1757,7 +1757,7 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
+        justify-content: flex-start;
         gap: 8px;
         color: var(--faint);
         z-index: 2;
@@ -1774,12 +1774,66 @@
         color: var(--muted);
         font-weight: 700;
       }
-      .be-hint {
-        text-wrap: balance;
-        max-width: 320px;
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(24px + env(safe-area-inset-bottom));
+        z-index: 70; /* trên cả modal */
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        width: max-content;
+        max-width: min(560px, calc(100vw - 24px));
+        padding: 12px 16px;
+        border-radius: 10px;
+        background: var(--ink);
+        color: #fff;
+        font-size: 13.5px;
+        font-weight: 500;
+        line-height: 1.4;
+        box-shadow: 0 10px 30px rgba(20, 24, 40, 0.28);
+        transform: translate(-50%, 12px);
+        opacity: 0;
+        visibility: hidden;
+        transition:
+          opacity 0.16s,
+          transform 0.16s,
+          visibility 0.16s;
       }
-      .be-mobile {
-        display: none; /* mặc định hiện bản desktop */
+      .toast.show {
+        transform: translate(-50%, 0);
+        opacity: 1;
+        visibility: visible;
+      }
+      .toast button {
+        flex: none;
+        margin: -8px -10px -8px 0;
+        padding: 10px;
+        border: none;
+        background: none;
+        color: #9cc0ff;
+        font: 700 13.5px var(--sans);
+        cursor: pointer;
+      }
+      .be-steps {
+        margin: 4px 0 0;
+        padding: 14px 20px 14px 38px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        color: var(--muted);
+        line-height: 1.5;
+        text-align: left;
+      }
+      .be-steps li + li {
+        margin-top: 6px;
+      }
+      .be-steps li::marker {
+        color: var(--lt);
+        font-weight: 700;
+      }
+      .empty .btn {
+        margin-top: 14px;
       }
       .credit {
         text-align: center;
@@ -2101,13 +2155,6 @@
         .palette {
           border-right: none;
         }
-        /* Empty-state: đổi hướng dẫn cho ngữ cảnh mobile (không có panel trái) */
-        .be-desktop {
-          display: none;
-        }
-        .be-mobile {
-          display: block;
-        }
         .tray {
           max-height: 42vh; /* giới hạn khung Đã chọn để danh sách môn còn chỗ */
         }
@@ -2418,7 +2465,7 @@
         }
         /* Empty-state gọn cho màn nhỏ */
         .board-empty {
-          padding: 24px 22px;
+          padding: 40px 14px 24px;
           gap: 6px;
         }
         .board-empty svg {
@@ -2428,10 +2475,8 @@
         .board-empty b {
           font-size: 14.5px;
         }
-        .be-hint {
-          max-width: 230px;
-          font-size: 12px;
-          line-height: 1.5;
+        .be-steps {
+          font-size: 12.5px;
         }
         /* Popover: gọn lại cho khổ điện thoại */
         .pop {
@@ -2585,6 +2630,9 @@
         .sg-head button,
         .chipreset {
           padding: 12px 6px;
+        }
+        .toast {
+          bottom: calc(84px + env(safe-area-inset-bottom));
         }
         /* vùng bấm rộng hơn phần nhìn thấy, không đẩy bố cục */
         .ti-x,

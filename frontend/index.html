@@ -19,11 +19,11 @@
     <meta property="og:site_name" content="IU Club" />
     <meta property="og:title" content="Xếp lịch học PTIT · IU Club" />
     <meta property="og:description" content="Xếp thời khóa biểu PTIT miễn phí: chọn môn theo khóa và ngành, tự báo trùng lịch, gợi ý phương án ít ngày đến trường, xuất Excel, ảnh hoặc lịch .ics." />
-    <meta property="og:image" content="https://schedule-ptit.pages.dev/assets/og.png" />
+    <meta property="og:image" content="https://schedule-ptit.pages.dev/assets/og.png?v=2" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Thời khóa biểu tuần trên ứng dụng Xếp lịch học PTIT" />
+    <meta property="og:image:alt" content="Hết cảnh trùng lịch: ứng dụng Xếp lịch học PTIT trên điện thoại" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -244,8 +244,8 @@
             </button>
             <h2>Đã chọn <span class="tc" id="trayCount">(0)</span></h2>
             <span class="tc" id="trayTC">0 tín chỉ</span>
-            <button class="tray-clear" id="trayClear" title="Bỏ chọn tất cả">
-              Bỏ hết
+            <button class="tray-clear" id="trayClear" title="Xóa toàn bộ lịch đã xếp">
+              Xóa hết
             </button>
           </div>
           <div class="tray-plans" id="trayPlans">
@@ -364,14 +364,12 @@
                     d="M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"
                   />
                 </svg>
-                <b>Chưa có lớp học phần nào</b>
-                <div class="be-hint be-desktop">
-                  Kéo thẻ học phần từ bên trái thả vào đây, hoặc bấm vào
-                  thẻ để thêm.
-                </div>
-                <div class="be-hint be-mobile">
-                  Mở tab Học phần rồi bấm vào thẻ để thêm vào lịch.
-                </div>
+                <b>Cách xếp lịch</b>
+                <ol class="be-steps">
+                  <li>Chọn <b>khóa</b> và <b>ngành</b> của bạn</li>
+                  <li>Bấm vào lớp muốn học, lớp sẽ hiện lên lịch</li>
+                  <li>Hoặc bấm <b>Gợi ý lịch</b> để app tự xếp</li>
+                </ol>
               </div>
               <div class="layer" id="layer"></div>
             </div>
@@ -385,6 +383,7 @@
     </div>
 
     <div class="pop" id="pop" role="dialog" aria-label="Chi tiết buổi học"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="modal-overlay" id="modalOverlay">
       <div class="modal" id="modalBox" role="dialog" aria-modal="true" tabindex="-1"></div>
     </div>

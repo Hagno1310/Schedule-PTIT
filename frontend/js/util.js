@@ -45,6 +45,9 @@ const IC = {
   swap: SVG('<path d="M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3"/>'),
 };
 
+// "Mạng máy tính" -> "mang may tinh": gõ không dấu vẫn tìm ra
+const noAccent = (s) =>
+  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 const pad = (n) => String(n).padStart(2, "0");
 function tietStart(t) {
   const m = 7 * 60 + (t - 1) * 60;

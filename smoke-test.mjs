@@ -19,7 +19,7 @@ const mk = () => new Proxy(function(){}, {
 });
 const g = {
   console, location: { protocol: 'http:', hash: '', pathname: '/', search: '', origin: 'http://localhost', reload: () => {} },
-  history: { replaceState: () => {} }, performance,
+  history: { replaceState: () => {}, pushState: () => {} }, performance,
   localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
   document: new Proxy({}, { get: (t,k) => k === 'getElementById' || k === 'querySelector' ? (() => mk()) : mk() }),
   window: {}, navigator: { userAgent: 'node' }, setTimeout, clearTimeout, fetch: () => Promise.reject(),
@@ -58,6 +58,16 @@ const res = run(`
 const [nPick, clash, blockClash, days, nWarn, hash] = res;
 if (clash || blockClash) { console.log('LOI: bo xep ra lich bi trung', clash, blockClash); process.exit(1); }
 if (!/^#s=.+~?/.test(hash)) { console.log('LOI: link chia se sai dinh dang:', hash); process.exit(1); }
+// tim khong dau; doi nhom cung mon thay vi xep ca hai
+if (run('noAccent("Mạng Đồ thị")') !== 'mang do thi') { console.log('LOI: noAccent'); process.exit(1); }
+const swap = run(`(() => {
+  const old = state.added, mk = (nhom, tietBD) => ({ id: "_s-" + nhom, maMon: "_s", ten: "s", nhom, khoa: "", nganh: "", lop: [], gv: [], th: [], lt: [{ thu: 2, tietBD, soTiet: 2, tuan: [1] }] });
+  const t = [mk("01", 1), mk("02", 2)]; COURSES.push(...t); t.forEach(c => byId[c.id] = c);
+  state.added = []; addCourse("_s-01"); addCourse("_s-02");
+  const r = state.added.map(a => a.id).join();
+  COURSES.splice(-2); t.forEach(c => delete byId[c.id]); state.added = old; return r;
+})()`);
+if (swap !== '_s-02') { console.log('LOI: doi nhom phai thay nhom cu', swap); process.exit(1); }
 // khong uu tien: bo it mon nhat; co uu tien: bo mon cuoi. a trung b va c, b khong trung c
 const skipOf = (flat) => run(`(() => {
   const mk = (m, tietBD, soTiet) => ({ id: m, maMon: m, ten: m, khoa: "", nganh: "", lop: [], th: [], lt: [{ thu: 2, tietBD, soTiet, tuan: [1] }] });

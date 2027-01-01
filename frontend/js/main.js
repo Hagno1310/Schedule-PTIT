@@ -1,33 +1,21 @@
 /* Gan su kien + khoi dong */
 /* ---------------- Actions ---------------- */
 el("clearBtn").onclick = () => {
-  if (!state.added.length) return;
+  if (!state.added.length) return showToast("Lịch đang trống, chưa có gì để xóa");
   openConfirm({
-    title: "Xóa toàn bộ lịch?",
-    message: `Bỏ tất cả ${state.added.length} lớp học phần đã xếp. Hành động này không thể hoàn tác.`,
+    title: "Xóa hết lịch?",
+    message: `Bỏ cả ${state.added.length} lớp học phần trong "${state.plans[state.cur].name}".`,
     confirmLabel: "Xóa hết",
     danger: true,
-    onConfirm: () => {
-      state.added = [];
-      save();
-      renderAll();
-    },
+    onConfirm: () =>
+      withUndo("Đã xóa hết lịch", () => {
+        state.added = [];
+        save();
+        renderAll();
+      }),
   });
 };
-el("trayClear").onclick = () => {
-  if (!state.added.length) return;
-  openConfirm({
-    title: "Bỏ chọn tất cả?",
-    message: `Bỏ ${state.added.length} lớp học phần khỏi danh sách đã chọn.`,
-    confirmLabel: "Bỏ hết",
-    danger: true,
-    onConfirm: () => {
-      state.added = [];
-      save();
-      renderAll();
-    },
-  });
-};
+el("trayClear").onclick = el("clearBtn").onclick;
 
 el("exportBtn").onclick = openExportModal;
 el("suggestBtn").onclick = () => openSuggestModal(); // không truyền event vào preset

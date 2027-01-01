@@ -20,28 +20,46 @@ function syncSemLabel() {
       : sem;
 }
 
+function saveFilt() {
+  const { khoa, nganh, lop } = filt;
+  state.filt = { khoa, nganh, lop };
+  save();
+}
 function initFilters() {
   syncSemLabel();
   el("creditSem").textContent = DATA.meta.semester || "";
   fillSelect(el("fKhoa"), DATA.filters.khoa, "Tất cả khóa");
   fillSelect(el("fNganh"), DATA.filters.nganh, "Tất cả ngành");
   fillSelect(el("fLop"), DATA.filters.lop, "Tất cả lớp");
+  // nhớ khóa/ngành/lớp của lần trước (bỏ giá trị không còn trong dữ liệu)
+  for (const k of ["khoa", "nganh", "lop"]) {
+    const v = state.filt && state.filt[k];
+    if (v && DATA.filters[k].includes(v)) filt[k] = v;
+  }
+  el("fKhoa").value = filt.khoa;
+  el("fNganh").value = filt.nganh;
+  refreshLopOptions();
   el("fKhoa").onchange = (e) => {
     filt.khoa = e.target.value;
     refreshLopOptions();
+    saveFilt();
     renderPalette();
   };
   el("fNganh").onchange = (e) => {
     filt.nganh = e.target.value;
     refreshLopOptions();
+    saveFilt();
+    // điện thoại: chọn xong thì thu bộ lọc lại để thấy danh sách
+    if (filt.khoa && filt.nganh) el("filterBar").classList.remove("show");
     renderPalette();
   };
   el("fLop").onchange = (e) => {
     filt.lop = e.target.value;
+    saveFilt();
     renderPalette();
   };
   el("fSearch").oninput = (e) => {
-    filt.q = e.target.value.trim().toLowerCase();
+    filt.q = noAccent(e.target.value.trim());
     renderPalette();
   };
   el("resetBtn").onclick = () => {
@@ -49,6 +67,7 @@ function initFilters() {
     el("fKhoa").value = el("fNganh").value = el("fLop").value = "";
     el("fSearch").value = "";
     refreshLopOptions();
+    saveFilt();
     renderPalette();
   };
 }
@@ -70,14 +89,8 @@ function matches(c) {
   if (filt.nganh && c.nganh !== filt.nganh) return false;
   if (filt.lop && !c.lop.includes(filt.lop)) return false;
   if (filt.q) {
-    const h = (
-      c.ten +
-      " " +
-      c.maMon +
-      " " +
-      c.gv.join(" ")
-    ).toLowerCase();
-    if (!h.includes(filt.q)) return false;
+    const h = (c._tim = c._tim || noAccent(`${c.ten} ${c.maMon} ${c.gv.join(" ")}`));
+    if (!filt.q.split(/\s+/).every((w) => h.includes(w))) return false;
   }
   return true;
 }
@@ -103,10 +116,21 @@ function sessionsBrief(sessions) {
 const MAX_CARDS = 200;
 function renderPalette() {
   const list = COURSES.filter(matches);
-  el("paletteCount").textContent = list.length + " lớp HP";
+  // điện thoại ẩn bộ lọc nên phải nói đang lọc gì
+  const loc = window.innerWidth <= 880 ? [filt.khoa && "K" + filt.khoa, filt.nganh, filt.lop] : [];
+  el("paletteCount").textContent = [list.length + " lớp HP", ...loc].filter(Boolean).join(" · ");
   const box = el("plist");
   if (!list.length) {
     box.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Không có học phần khớp bộ lọc.<br>Thử đổi khóa, ngành hoặc lớp.</div>`;
+    return;
+  }
+  // vừa vào trang: danh sách cả trường không giúp gì -> chỉ bước đầu tiên
+  if (list.length > MAX_CARDS && !filt.khoa && !filt.nganh && !filt.lop && !filt.q) {
+    box.innerHTML = `<div class="empty">Chọn khóa và ngành để xem các lớp của bạn,<br>hoặc tìm theo tên môn.<br><button class="btn" id="pickFilt">Chọn khóa và ngành</button></div>`;
+    el("pickFilt").onclick = () => {
+      el("filterBar").classList.add("show"); // điện thoại đang ẩn bộ lọc
+      el("fKhoa").focus();
+    };
     return;
   }
   const focused = box.contains(document.activeElement) && document.activeElement.dataset.id;
@@ -133,9 +157,14 @@ function renderPalette() {
         card.classList.remove("shake");
         void card.offsetWidth;
         card.classList.add("shake");
+        showToast("Trùng giờ với " + conflictWith(byId[id]).join(", "));
         return;
       }
+      // khung "Đã chọn" cao lên/thấp xuống: giữ thẻ vừa bấm đứng yên dưới con trỏ
+      const y = card.getBoundingClientRect().top;
       toggleCourse(id);
+      const now = box.querySelector(`[data-id="${CSS.escape(id)}"]`);
+      if (now) box.scrollTop += now.getBoundingClientRect().top - y;
     });
   });
 }
@@ -156,7 +185,7 @@ function cardHTML(c) {
   const hasOnline = allSessions(c).some((s) => s.online);
   const ltBrief = c.lt.length ? sessionsBrief(c.lt) : "";
   const thBrief = nTh ? sessionsBrief(c.th[0].sessions) : "";
-  return `<article class="card ${nTh ? "has-th" : ""} ${cls}" ${drag} data-id="${esc(c.id)}" role="button" tabindex="0" aria-pressed="${st.state === "added"}"${st.state === "conflict" ? ' aria-disabled="true"' : ""}>
+  return `<article class="card ${nTh ? "has-th" : ""} ${cls}" ${drag} data-id="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(`${c.ten}, nhóm ${c.nhom}${st.state === "conflict" ? ", trùng lịch" : ""}`)}" aria-pressed="${st.state === "added"}"${st.state === "conflict" ? ' aria-disabled="true"' : ""}>
     <div class="cmeta"><span title="Mã lớp học phần">${esc(c.maLop || c.maMon)}</span><span>·</span><span>Nhóm ${esc(c.nhom)}</span><span>·</span><span>K${esc(c.khoa)}</span></div>
     <h3 class="cname">${esc(c.ten)}</h3>
     <div class="cwhen">
