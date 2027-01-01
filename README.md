@@ -65,7 +65,7 @@ python backend/build_data.py "duong/dan/file.xlsx"  # chỉ định file
 python backend/build_data.py file.xlsx --no-embed   # chỉ ghi JSON, không sửa frontend
 ```
 
-Bộ trích xuất nhận diện buổi **Thực hành** qua **màu nền vàng** của dòng trong Excel và cột *Tổ TH*; buổi còn lại là **Lý thuyết**. Cột tuần (17 tuần) đánh dấu `x`. Học kỳ suy từ tên file nếu trong sheet không ghi.
+Bộ trích xuất dò cột theo **tên tiêu đề**, đọc được hai biểu mẫu: **DKGD** (17 tuần, buổi **Thực hành** là dòng **nền vàng**) và **TKB toàn trường** (23 tuần, buổi Thực hành là dòng có *Tổ TH*); buổi còn lại là **Lý thuyết**. Cột tuần đánh dấu `x`. Học kỳ suy từ tên file nếu trong sheet không ghi.
 
 ## API
 
@@ -79,7 +79,7 @@ Mỗi lần import ghi `backend/data/<slug>.json` (vd `hk1-2026-2027.json`) và 
 
 ## Deploy bản tĩnh
 
-Chỉ cần đưa **thư mục `frontend/`** lên hosting tĩnh (Netlify Drop / GitHub Pages / Vercel / Cloudflare Pages). Không cần `backend/` và `docs/`. Nút *Nhập Excel* sẽ không dùng được trên bản tĩnh (cần backend) — cập nhật dữ liệu bằng `build_data.py` rồi deploy lại.
+Chỉ cần đưa **thư mục `frontend/`** lên hosting tĩnh (Netlify Drop / GitHub Pages / Vercel / Cloudflare Pages). Không cần `backend/` và `docs/`. Bản tĩnh chỉ có **một học kỳ** (kỳ vừa chạy `build_data.py`). Nút *Nhập Excel* sẽ không dùng được trên bản tĩnh (cần backend) — cập nhật dữ liệu bằng `build_data.py` rồi deploy lại.
 
 ## Tính năng
 
@@ -92,7 +92,7 @@ Chỉ cần đưa **thư mục `frontend/`** lên hosting tĩnh (Netlify Drop / 
 
 **Thời khóa biểu**
 
-- **Xem theo tuần** 1–17 (tiêu đề mỗi Thứ hiện ngày thực tế) hoặc *Tất cả tuần*.
+- **Xem theo tuần** (số tuần theo dữ liệu từng kỳ; tiêu đề mỗi Thứ hiện ngày thực tế) hoặc *Tất cả tuần*.
 - **Gộp buổi liền kề** cùng phòng (tiết 1–2 + tiết 3 → tiết 1–3) — chỉ để hiển thị, không dùng để tính trùng.
 - Bấm vào buổi học để xem chi tiết: mã lớp HP, giờ, phòng, giảng viên, tuần học, lớp, sỹ số, đổi tổ TH.
 - Lý thuyết (xanh) / Thực hành (hổ phách) / Online (tím). Giờ học: Tiết 1 = 07:00–07:50, mỗi tiết 50 phút + nghỉ 10 phút.
@@ -109,7 +109,7 @@ Chỉ cần đưa **thư mục `frontend/`** lên hosting tĩnh (Netlify Drop / 
 - **Xuất**: Excel `.xlsx`, **lịch `.ics`** (nạp vào Google/Apple Calendar, nhắc trước 15 phút), ảnh PNG, `.json`, In/PDF.
 - **Link chia sẻ**: lựa chọn nằm ngay trong link, mở ra là thấy đúng lịch, không cần gửi file.
 - **Nhập lại** `.xlsx`/`.csv`/`.json` đã xuất để xem lịch của bạn bè. **Nhập Excel DKGD** (cần backend) để cập nhật toàn bộ dữ liệu học phần.
-- Lựa chọn lưu tự động vào localStorage.
+- Lựa chọn lưu tự động vào localStorage, **riêng từng học kỳ**.
 
 ## Giao diện
 

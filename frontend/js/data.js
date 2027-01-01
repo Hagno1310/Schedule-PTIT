@@ -25,6 +25,9 @@ let MAXTIET = 12,
   MAXWEEK = 1;
 for (const c of COURSES)
   for (const s of allSessions(c)) {
+    if (s.thu === 8 && DAYS.length < 7)
+      DAYS.push({ thu: 8, label: "CN", short: "Sun" }); // chỉ thêm cột khi kỳ có buổi Chủ nhật
     MAXTIET = Math.max(MAXTIET, s.tietBD + s.soTiet - 1);
     for (const w of s.tuan || []) MAXWEEK = Math.max(MAXWEEK, w);
   }
+document.documentElement.style.setProperty("--days", DAYS.length);

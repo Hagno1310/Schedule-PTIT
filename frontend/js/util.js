@@ -19,7 +19,9 @@ const THU_NAME = [
   "Thứ 5",
   "Thứ 6",
   "Thứ 7",
+  "CN",
 ];
+const thuShort = (thu) => (thu === 8 ? "CN" : "T" + thu);
 const KIP_STARTS = new Set([1, 4, 7, 10, 13]);
 const SVG = (p) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;

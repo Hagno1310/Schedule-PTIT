@@ -1,6 +1,10 @@
 /* Trang thai da chon, phat hien trung lich, them/bot hoc phan */
 /* ---------------- State ---------------- */
-const LS_KEY = "ptit-schedule-v1";
+// Mỗi học kỳ lưu riêng: mã lớp HP (maMon-nhom) trùng nhau giữa các kỳ.
+// HK1 2026-2027 giữ khóa cũ để không mất lịch người dùng đã xếp.
+const LS_KEY =
+  "ptit-schedule-v1" +
+  (DATA.meta.slug && DATA.meta.slug !== "hk1-2026-2027" ? "-" + DATA.meta.slug : "");
 let state = load();
 let viewWeek = 0; // Mặc định mở vào "Tất cả tuần"
 function load() {

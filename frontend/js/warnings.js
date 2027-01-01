@@ -66,7 +66,7 @@ function softWarnings() {
       }
     }
   }
-  if (maxOffDays >= 6) out.add(`Có tuần phải đến trường <b>cả 6 ngày</b>`);
+  if (maxOffDays >= 6) out.add(`Có tuần phải đến trường <b>${maxOffDays} ngày</b>`);
   return [...out];
 }
 

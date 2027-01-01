@@ -22,6 +22,7 @@ function syncSemLabel() {
 
 function initFilters() {
   syncSemLabel();
+  el("creditSem").textContent = DATA.meta.semester || "";
   fillSelect(el("fKhoa"), DATA.filters.khoa, "Tất cả khóa");
   fillSelect(el("fNganh"), DATA.filters.nganh, "Tất cả ngành");
   fillSelect(el("fLop"), DATA.filters.lop, "Tất cả lớp");
@@ -57,13 +58,9 @@ function refreshLopOptions() {
       (!filt.khoa || c.khoa === filt.khoa) &&
       (!filt.nganh || c.nganh === filt.nganh),
   );
-  const lops = [...new Set(pool.flatMap((c) => c.lop))].sort((a, b) => {
-    const pa = a.replace(/\d.*/, ""),
-      pb = b.replace(/\d.*/, "");
-    return pa === pb
-      ? (parseInt(a) || 0) - (parseInt(b) || 0)
-      : pa.localeCompare(pb);
-  });
+  const lops = [...new Set(pool.flatMap((c) => c.lop))].sort((a, b) =>
+    a.localeCompare(b, "vi", { numeric: true }),
+  );
   if (filt.lop && !lops.includes(filt.lop)) filt.lop = "";
   fillSelect(el("fLop"), lops, "Tất cả lớp");
   el("fLop").value = filt.lop;
@@ -95,13 +92,15 @@ function sessionsBrief(sessions) {
     if (seen.has(k)) continue;
     seen.add(k);
     parts.push(
-      `T${s.thu} ${tietShort(s.tietBD, s.soTiet)}${s.online ? " (online)" : ""}`,
+      `${thuShort(s.thu)} ${tietShort(s.tietBD, s.soTiet)}${s.online ? " (online)" : ""}`,
     );
   }
   return parts.join(" · ");
 }
 
 /* ---------------- Palette ---------------- */
+// Lịch toàn trường có >2000 lớp HP: vẽ hết thì mỗi lần bấm mất ~0,8s -> chỉ vẽ phần đầu
+const MAX_CARDS = 200;
 function renderPalette() {
   const list = COURSES.filter(matches);
   el("paletteCount").textContent = list.length + " lớp HP";
@@ -110,7 +109,11 @@ function renderPalette() {
     box.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Không có học phần khớp bộ lọc.<br>Thử đổi khóa, ngành hoặc lớp.</div>`;
     return;
   }
-  box.innerHTML = list.map(cardHTML).join("");
+  box.innerHTML =
+    list.slice(0, MAX_CARDS).map(cardHTML).join("") +
+    (list.length > MAX_CARDS
+      ? `<div class="empty">Còn ${list.length - MAX_CARDS} lớp HP chưa hiện.<br>Chọn khóa, ngành hoặc gõ tên môn để thu hẹp.</div>`
+      : "");
   box.querySelectorAll(".card").forEach((card) => {
     const id = card.dataset.id;
     if (card.classList.contains("ok-card")) {

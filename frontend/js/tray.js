@@ -12,7 +12,7 @@ function renderTray() {
     return;
   }
   const thInfo = (t) =>
-    `T${t.thu} ${tietShort(t.tietBD, t.soTiet)}${t.online ? " · online" : ""}`;
+    `${thuShort(t.thu)} ${tietShort(t.tietBD, t.soTiet)}${t.online ? " · online" : ""}`;
   box.innerHTML = items
     .map((c) => {
       const a = addedEntry(c.id);
