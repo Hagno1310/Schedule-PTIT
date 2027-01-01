@@ -29,15 +29,14 @@ function initFilters() {
   syncSemLabel();
   el("creditSem").textContent = DATA.meta.semester || "";
   fillSelect(el("fKhoa"), DATA.filters.khoa, "Tất cả khóa");
-  fillSelect(el("fNganh"), DATA.filters.nganh, "Tất cả ngành");
+  fillSelect(el("fNganh"), nganhList(), "Tất cả ngành");
   fillSelect(el("fLop"), DATA.filters.lop, "Tất cả lớp");
   // nhớ khóa/ngành/lớp của lần trước (bỏ giá trị không còn trong dữ liệu)
   for (const k of ["khoa", "nganh", "lop"]) {
     const v = state.filt && state.filt[k];
-    if (v && DATA.filters[k].includes(v)) filt[k] = v;
+    if (v && (k === "nganh" ? nganhList(filt.khoa) : DATA.filters[k]).includes(v)) filt[k] = v;
   }
   el("fKhoa").value = filt.khoa;
-  el("fNganh").value = filt.nganh;
   refreshLopOptions();
   el("fKhoa").onchange = (e) => {
     filt.khoa = e.target.value;
@@ -72,10 +71,15 @@ function initFilters() {
   };
 }
 function refreshLopOptions() {
+  // chỉ hiện ngành có trong khóa đang chọn
+  const ng = nganhList(filt.khoa);
+  if (!ng.includes(filt.nganh)) filt.nganh = "";
+  fillSelect(el("fNganh"), ng, "Tất cả ngành");
+  el("fNganh").value = filt.nganh;
   const pool = COURSES.filter(
     (c) =>
       (!filt.khoa || c.khoa === filt.khoa) &&
-      (!filt.nganh || c.nganh === filt.nganh),
+      (!filt.nganh || thuocNganh(c, filt.nganh)),
   );
   const lops = [...new Set(pool.flatMap((c) => c.lop))].sort((a, b) =>
     a.localeCompare(b, "vi", { numeric: true }),
@@ -86,7 +90,7 @@ function refreshLopOptions() {
 }
 function matches(c) {
   if (filt.khoa && c.khoa !== filt.khoa) return false;
-  if (filt.nganh && c.nganh !== filt.nganh) return false;
+  if (filt.nganh && !thuocNganh(c, filt.nganh)) return false;
   if (filt.lop && !c.lop.includes(filt.lop)) return false;
   if (filt.q) {
     const h = (c._tim = c._tim || noAccent(`${c.ten} ${c.maMon} ${c.gv.join(" ")}`));

@@ -78,6 +78,28 @@ const skipOf = (flat) => run(`(() => {
   return r.best.picks.filter(p => p.skip).map(p => p.maMon).join();
 })()`);
 if (skipOf(true) !== '_a') { console.log('LOI: khong uu tien phai bo it mon nhat', skipOf(true)); process.exit(1); }
+// ma nganh: CCPM gom mon cua nganh CC + nhom CCHT cua mon chung, khong lay mon rieng cua CCHT
+const ng = run(`(() => {
+  const mk = (id, nganh, maMon, he = "A") => ({ id, nganh, maMon, khoa: "_k", he });
+  const t = [mk("1", "CCPM", "x"), mk("2", "CCHT", "x"), mk("3", "CCHT", "y"), mk("4", "CC", "z"), mk("5", "VT-HK", "x"), mk("6", "", "av"), mk("7", "", "av", "B"), mk("8", "CTCN", "x"), mk("9", "CTVT", "x")];
+  for (const c of t) for (const n of maNganh(c)) {
+    for (const x of [n, nganhCha(n)]) if (x) nganhCo("_k", x).he.add(c.he);
+    nganhCo("_k", n).mon.add(c.maMon); if (nganhCha(n)) nganhCo("_k", nganhCha(n)).con.add(n);
+  }
+  const r = ["CCPM", "CC", "HK", "CTCN"].map(n => t.filter(c => thuocNganh(c, n)).map(c => c.id).join(""));
+  for (const k in nganhInfo) if (k.startsWith("_k|")) delete nganhInfo[k];
+  return r.join();
+})()`);
+if (ng !== '1246,12346,56,68') { console.log('LOI: loc ma nganh', ng); process.exit(1); }
+// uu tien buoi: cung so ngay thi chon nhom dung buoi
+const buoi = (b) => run(`(() => {
+  const mk = (nhom, tietBD) => ({ id: "_d-" + nhom, maMon: "_d", ten: "d", nhom, khoa: "", nganh: "", lop: [], th: [], lt: [{ thu: 2, tietBD, soTiet: 3, tuan: [1] }] });
+  COURSES.push(mk("s", 1), mk("c", 7));
+  const r = sgSolve(["_d"], "days", null, null, "${b}");
+  COURSES.splice(-2);
+  return r.best.picks[0].id + r.best.sc.off;
+})()`);
+if (buoi('sang') !== '_d-s0' || buoi('chieu') !== '_d-c0') { console.log('LOI: uu tien buoi', buoi('sang'), buoi('chieu')); process.exit(1); }
 // tiet trong: tinh theo tung tuan, bo buoi online, khac tuan thi khong tinh la cho
 const gap = (...ss) => run(`sgMetrics([{ sessions: ${JSON.stringify(ss.map(([tietBD, soTiet, tuan, online]) => ({ thu: 2, tietBD, soTiet, tuan, online: !!online })))} }]).gaps`);
 const gaps = [gap([1, 2, [1]], [5, 2, [1]]), gap([1, 2, [1]], [5, 2, [2]]), gap([1, 2, [1]], [13, 2, [1], true]), gap([1, 2, [1, 2]], [4, 2, [1]])];

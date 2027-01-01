@@ -8,7 +8,7 @@ const SG_MS = 1200; // tran thoi gian (ms) - dung lai va tra ban tot nhat tim du
 function sgMatch(c, f) {
   return (
     (!f || !f.khoa || c.khoa === f.khoa) &&
-    (!f || !f.nganh || c.nganh === f.nganh) &&
+    (!f || !f.nganh || thuocNganh(c, f.nganh)) &&
     (!f || !f.lop || c.lop.includes(f.lop))
   );
 }
@@ -91,12 +91,30 @@ function sgSkipCost(picks, prio) {
   return c;
 }
 
-function sgScore(picks, criterion, prio) {
+/* Buổi học muốn ưu tiên. Sáng = xong trước 13:00 (hết tiết 6), chiều = tiết 6–12.
+   off = môn có buổi đến trường nằm ngoài buổi đó (online không tính). */
+const SG_BUOI = { sang: [1, 6, "sáng"], chieu: [6, 12, "chiều"] };
+const sgOff = (p, buoi) =>
+  buoi &&
+  p.sessions.some(
+    (s) =>
+      !s.online &&
+      (s.tietBD < SG_BUOI[buoi][0] || s.tietBD + s.soTiet - 1 > SG_BUOI[buoi][1]),
+  )
+    ? 1
+    : 0;
+// Điểm phạt mỗi môn lệch buổi: 9 < 10 (điểm nhỏ nhất của một ngày) nên không đổi lấy thêm ngày đến trường.
+// Đã thử 30 và 60 trên 134 ngành: thêm rất ít môn đúng buổi mà tốn thêm ngày.
+const SG_WOFF = 9;
+
+function sgScore(picks, criterion, prio, buoi) {
   const m = sgMetrics(picks);
   const base = sgSkipCost(picks, prio);
   if (criterion === "early") m.total = base + 100 * m.early + 10 * m.days + m.gaps;
   else if (criterion === "compact") m.total = base + 10 * m.gaps + 20 * m.days;
-  else m.total = base + 100 * m.days + m.gaps + 2 * m.early; // "days"
+  else m.total = base + 100 * m.days + m.gaps + (buoi === "sang" ? 0 : 2 * m.early); // "days"
+  m.off = picks.reduce((n, p) => n + sgOff(p, buoi), 0);
+  m.total += m.off * SG_WOFF;
   return m;
 }
 
@@ -111,11 +129,12 @@ function sgKey(picks) {
     .join("|");
 }
 
-function sgSolve(mons, criterion, f, prio) {
+function sgSolve(mons, criterion, f, prio, buoi) {
   const list = mons
     .map((m) => sgOptions(m, f))
     .filter((o) => o.options.length > 1);
   list.sort((a, b) => a.options.length - b.options.length);
+  for (const l of list) for (const o of l.options) o.off = sgOff(o, buoi) * SG_WOFF;
   const t0 = performance.now();
   let nodes = 0,
     stopped = false;
@@ -137,7 +156,7 @@ function sgSolve(mons, criterion, f, prio) {
     nDay = new Array(9).fill(0), // so buoi den truong / buoi tiet 1 moi Thu
     nEarly = new Array(9).fill(0);
   const wDay = criterion === "early" ? 10 : criterion === "compact" ? 20 : 100,
-    wEarly = criterion === "early" ? 100 : criterion === "compact" ? 0 : 2;
+    wEarly = criterion === "early" ? 100 : criterion === "compact" || buoi === "sang" ? 0 : 2;
   const skipCost = (o) =>
     10000 + 2000 * (prio.size - (prio.has(o.maMon) ? prio.get(o.maMon) : prio.size));
   // diem tang them (ngay moi + buoi tiet 1 moi) neu chon o luc nay
@@ -148,7 +167,7 @@ function sgSolve(mons, criterion, f, prio) {
       if (c.day && !nDay[c.thu]) d |= 1 << c.thu;
       if (c.early && !nEarly[c.thu]) e |= 1 << c.thu;
     }
-    let n = 0;
+    let n = o.off;
     for (; d; d &= d - 1) n += wDay;
     for (; e; e &= e - 1) n += wEarly;
     return n;
@@ -163,7 +182,7 @@ function sgSolve(mons, criterion, f, prio) {
     if (stopped) return;
     if ((++nodes & 1023) === 0 && performance.now() - t0 > SG_MS) stopped = true;
     if (i === list.length) {
-      if (cost > done) keep(sgScore(picks, criterion, prio));
+      if (cost > done) keep(sgScore(picks, criterion, prio, buoi));
       return;
     }
     const next = [];
@@ -225,7 +244,7 @@ function sgMonList(f) {
 
 function sgLopList(f) {
   const pool = COURSES.filter(
-    (c) => (!f.khoa || c.khoa === f.khoa) && (!f.nganh || c.nganh === f.nganh),
+    (c) => (!f.khoa || c.khoa === f.khoa) && (!f.nganh || thuocNganh(c, f.nganh)),
   );
   return [...new Set(pool.flatMap((c) => c.lop))].sort((a, b) =>
     a.localeCompare(b, "vi", { numeric: true }),
@@ -245,6 +264,9 @@ const SG_IC = {
   days: '<rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
   early: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
   compact: '<path d="M4 7h16v4H4zM4 15h10v4H4z"/>',
+  any: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+  sang: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/>',
+  chieu: '<path d="M6.5 16a5.5 5.5 0 0 1 11 0M2.5 20h19M2.5 16H4M20 16h1.5M12 4v4M9 6l3 3 3-3"/>',
 };
 
 /* preset: mo lai tu man ket qua (nut "Chọn lại") -> giu nguyen bo loc, mon da tick, tieu chi */
@@ -264,14 +286,21 @@ function openSuggestModal(preset) {
             .map((c) => c.maMon),
         ),
       ];
-  // lịch trống mà đã biết khóa + ngành: chọn sẵn cả ngành, người dùng chỉ việc bỏ bớt
-  if (!preset && !order.length && f.khoa && f.nganh)
-    order.push(...sgMonList(f).map((m) => m.maMon));
+  // lịch trống mà đã biết khóa + ngành: chọn sẵn cả ngành, người dùng chỉ việc bỏ bớt.
+  // Trừ môn chung toàn khóa (Tiếng Anh tùy trình độ) và khi chọn cả ngành có nhiều chuyên ngành.
+  const ngInfo = nganhInfo[f.khoa + "|" + f.nganh];
+  if (!preset && !order.length && ngInfo && ngInfo.con.size < 2) {
+    const rieng = new Set(COURSES.filter((c) => c.nganh && sgMatch(c, f)).map((c) => c.maMon));
+    order.push(...sgMonList(f).map((m) => m.maMon).filter((m) => rieng.has(m)));
+  }
   const chosen = new Set(order);
   const tenOf = {};
   for (const c of COURSES) if (!tenOf[c.maMon]) tenOf[c.maMon] = c.ten;
   let criterion = (preset && preset.criterion) || "days";
   let usePrio = !!(preset && preset.usePrio); // mac dinh: cac mon ngang nhau
+  let buoi = (preset && preset.buoi) || "";
+  const buoiBtn = (k, ic, lb) =>
+    `<button class="m-fmt ${buoi === k ? "on" : ""}" aria-pressed="${buoi === k}" data-b="${k}">${SVG(SG_IC[ic])}${lb}</button>`;
 
   openModal(
     `<h3>Gợi ý xếp lịch</h3>
@@ -300,7 +329,9 @@ function openSuggestModal(preset) {
          <ol class="sg-list sg-prio" id="sgOrder"></ol>
        </div>
      </div>
-     <div class="sg-head"><span class="m-lb">Ưu tiên xếp</span></div>
+     <div class="sg-head"><span class="m-lb">Buổi học</span></div>
+     <div class="m-formats three">${buoiBtn("", "any", "Buổi nào cũng được")}${buoiBtn("sang", "sang", "Ưu tiên sáng")}${buoiBtn("chieu", "chieu", "Ưu tiên chiều")}</div>
+     <div class="sg-head"><span class="m-lb">Tiêu chí</span></div>
      <div class="m-formats three">
        <button class="m-fmt ${criterion === "days" ? "on" : ""}" data-k="days">${SVG(SG_IC.days)}Ít ngày đến trường</button>
        <button class="m-fmt ${criterion === "early" ? "on" : ""}" data-k="early">${SVG(SG_IC.early)}Không học tiết 1</button>
@@ -318,8 +349,10 @@ function openSuggestModal(preset) {
       all.filter((b) => b.checked).length + "/" + all.length;
   }
   function fillFilters() {
+    const ng = nganhList(f.khoa);
+    if (!ng.includes(f.nganh)) f.nganh = "";
     el("sgKhoa").innerHTML = sgOpt(DATA.filters.khoa, f.khoa, "Tất cả khóa");
-    el("sgNganh").innerHTML = sgOpt(DATA.filters.nganh, f.nganh, "Tất cả ngành");
+    el("sgNganh").innerHTML = sgOpt(ng, f.nganh, "Tất cả ngành");
     const lops = sgLopList(f);
     if (f.lop && !lops.includes(f.lop)) f.lop = "";
     el("sgLop").innerHTML = sgOpt(lops, f.lop, "Tất cả lớp");
@@ -436,11 +469,12 @@ function openSuggestModal(preset) {
     .forEach(
       (b) =>
         (b.onclick = () => {
-          el("modalBox")
-            .querySelectorAll(".m-fmt")
-            .forEach((x) => x.classList.remove("on"));
-          b.classList.add("on");
-          criterion = b.dataset.k;
+          for (const x of b.parentElement.children) {
+            x.classList.toggle("on", x === b);
+            x.setAttribute("aria-pressed", x === b);
+          }
+          if (b.dataset.k) criterion = b.dataset.k;
+          else buoi = b.dataset.b;
         }),
     );
   el("mCancel").onclick = closeModal;
@@ -451,14 +485,14 @@ function openSuggestModal(preset) {
     }
     el("mOk").textContent = "Đang xếp…";
     el("mOk").disabled = true;
-    setTimeout(() => showSuggestResult([...order], criterion, f, usePrio), 20);
+    setTimeout(() => showSuggestResult([...order], criterion, f, usePrio, buoi), 20);
   };
 }
 
-function showSuggestResult(mons, criterion, f, usePrio) {
+function showSuggestResult(mons, criterion, f, usePrio, buoi) {
   // co uu tien: hang = vi tri trong danh sach; khong: moi mon cung hang -> bo it mon nhat
   const prio = new Map(mons.map((m, i) => [m, usePrio ? i : 0]));
-  const { sols, nodes, stopped, ms } = sgSolve(mons, criterion, f, prio);
+  const { sols, nodes, stopped, ms } = sgSolve(mons, criterion, f, prio, buoi);
   if (!sols.length) {
     openModal(
       `<h3>Không xếp được</h3><p class="m-note">Không tìm thấy tổ hợp nào. Thử bỏ bớt môn, hoặc nới bộ lọc Khóa / Ngành / Lớp.</p>
@@ -467,10 +501,10 @@ function showSuggestResult(mons, criterion, f, usePrio) {
     );
     el("mCancel").onclick = closeModal;
     el("mBack").onclick = () =>
-      openSuggestModal({ order: mons, criterion, f, usePrio });
+      openSuggestModal({ order: mons, criterion, f, usePrio, buoi });
     return;
   }
-  renderSuggestResult({ sols, nodes, stopped, ms, mons, criterion, f, usePrio }, 0);
+  renderSuggestResult({ sols, nodes, stopped, ms, mons, criterion, f, usePrio, buoi }, 0);
 }
 
 /* Hien 1 trong cac phuong an tim duoc; "Phương án khác" lat sang ban ke tiep */
@@ -500,11 +534,16 @@ function renderSuggestResult(R, idx, week = 0) {
   };
   const added = ok.map((p) => ({ id: p.id, to: p.to }));
   const inScope = new Set(cur.picks.map((p) => (p.skip ? p.maMon : p.c.maMon)));
+  const lech = ok.filter((p) => sgOff(p, R.buoi)),
+    tenBuoi = R.buoi && SG_BUOI[R.buoi][2];
+  // môn không có nhóm nào đúng buổi (khác với có nhưng bị trùng hoặc tốn thêm ngày)
+  const hetBuoi = (p) =>
+    sgOptions(p.c.maMon, R.f).options.every((o) => o.skip || sgOff(o, R.buoi));
   const missing = R.mons.filter((x) => !inScope.has(x)); // khong co lop nao trong bo loc
   openModal(
     `<h3>Phương án gợi ý <span class="sg-idx">${idx + 1}/${R.sols.length}</span></h3>
      <div class="sg-stats" title="Đã thử ${R.nodes.toLocaleString("vi")} tổ hợp trong ${R.ms} ms${R.stopped ? " (dừng sớm ở mức giới hạn)" : ""}">
-       ${pill(ok.length, "lớp HP", "on")}${pill(tc, "tín chỉ", "on")}${pill(m.days, "ngày đến trường")}${pill(m.early, "buổi tiết 1")}${pill(String(m.gaps).replace(".", ","), "tiết trống/tuần")}
+       ${pill(ok.length, "lớp HP", "on")}${pill(tc, "tín chỉ", "on")}${pill(m.days, "ngày đến trường")}${pill(m.early, "buổi tiết 1")}${pill(String(m.gaps).replace(".", ","), "tiết trống/tuần")}${R.buoi ? pill(`${ok.length - lech.length}/${ok.length}`, "môn học " + tenBuoi, "on") : ""}
        ${scope ? `<span class="sg-pill scope">${esc(scope)}</span>` : ""}
      </div>
      ${
@@ -514,6 +553,7 @@ function renderSuggestResult(R, idx, week = 0) {
              .join(", ")} — mọi nhóm đều trùng với các môn khác.</p>`
          : ""
      }
+     ${lech.length ? `<p class="m-note">Chưa xếp được buổi ${tenBuoi}: ${lech.map((p) => esc(p.c.ten) + (hetBuoi(p) ? ` (không có lớp ${tenBuoi})` : "")).join(", ")}.</p>` : ""}
      ${ok.some((p) => p.c.nghi) ? `<p class="m-note warn">⚠ File nguồn ghi trùng dòng, có thể thiếu tiết: ${ok.filter((p) => p.c.nghi).map((p) => esc(p.c.ten) + " nhóm " + esc(p.c.nhom)).join(", ")}. Hãy đối chiếu lịch chính thức.</p>` : ""}
      ${missing.length ? `<p class="m-note warn">Không có lớp trong bộ lọc đang chọn: ${missing.map((x) => esc(sgTen(x))).join(", ")}.</p>` : ""}
      <div class="sg-head"><span class="m-lb">Xem trước</span><span class="sp"></span>
@@ -542,7 +582,7 @@ function renderSuggestResult(R, idx, week = 0) {
     el("sgPrev").innerHTML = miniBoard(added, week);
   };
   el("mBack").onclick = () =>
-    openSuggestModal({ order: R.mons, criterion: R.criterion, f: R.f, usePrio: R.usePrio });
+    openSuggestModal({ order: R.mons, criterion: R.criterion, f: R.f, usePrio: R.usePrio, buoi: R.buoi });
   if (more)
     el("mNext").onclick = () =>
       renderSuggestResult(R, (idx + 1) % R.sols.length, week);

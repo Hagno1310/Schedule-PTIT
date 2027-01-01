@@ -8,6 +8,43 @@ const DATA = SCHEDULE_DATA || {
 };
 const COURSES = DATA.courses;
 const byId = Object.fromEntries(COURSES.map((c) => [c.id, c]));
+/* ---------------- Mã ngành ----------------
+   2 chữ = cả ngành (CC). 4 chữ = ngành + chuyên ngành (CCPM, CCHT): môn chung giữa các chuyên
+   ngành cùng ngành thì đăng ký lẫn nhóm của nhau được. "VT-HK" = lớp ghép của hai ngành.
+   Để trống = môn chung toàn khóa (Tiếng Anh), theo đúng hệ.
+   Riêng CT** là hệ Tài năng + ngành (CTCN, CTVT) nên không phải chuyên ngành của nhau. */
+const nganhCha = (n) => (n.length === 4 && !n.startsWith("CT") ? n.slice(0, 2) : "");
+const maNganh = (c) => (c.nganh ? c.nganh.split("-") : []);
+const nganhInfo = {}; // "khoa|ma" -> { mon: các mã môn của chính mã đó, he }
+const nganhCo = (khoa, n) => (nganhInfo[khoa + "|" + n] ||= { mon: new Set(), he: new Set(), con: new Set() });
+for (const c of COURSES)
+  for (const n of maNganh(c)) {
+    for (const x of [n, nganhCha(n)]) if (x) nganhCo(c.khoa, x).he.add(c.he);
+    nganhCo(c.khoa, n).mon.add(c.maMon);
+    if (nganhCha(n)) nganhCo(c.khoa, nganhCha(n)).con.add(n);
+  }
+function thuocNganh(c, n) {
+  const ma = maNganh(c),
+    info = nganhInfo[c.khoa + "|" + n];
+  if (!info) return false;
+  if (!ma.length) return info.he.has(c.he);
+  const cha = nganhCha(n);
+  return ma.some(
+    (m) =>
+      m === n || // đúng mã
+      nganhCha(m) === n || // chọn cả ngành -> gồm mọi chuyên ngành
+      (cha && (m === cha || (nganhCha(m) === cha && info.mon.has(c.maMon)))), // môn của ngành, môn chung
+  );
+}
+/* Các mã ngành có trong một khóa (mọi khóa nếu để trống), kèm mã ngành cha khi có từ 2 chuyên ngành */
+function nganhList(khoa) {
+  const out = new Set();
+  for (const k in nganhInfo) {
+    const [kh, n] = k.split("|");
+    if ((!khoa || kh === khoa) && (nganhInfo[k].mon.size || nganhInfo[k].con.size > 1)) out.add(n);
+  }
+  return [...out].sort();
+}
 const allSessions = (c) => [...c.lt, ...c.th.flatMap((g) => g.sessions)];
 const WEEKDATES = (DATA.meta && DATA.meta.weekDates) || {};
 function dayDateStr(thu, w) {
