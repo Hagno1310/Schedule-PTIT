@@ -408,6 +408,15 @@ function openSuggestModal(preset) {
     }
     renderOrder();
   }
+  // thay cả danh sách một lần: chỉ vẽ lại một lượt dù có hàng trăm môn
+  function setAll(mons) {
+    order.splice(0, order.length, ...mons);
+    chosen.clear();
+    for (const m of mons) chosen.add(m);
+    boxes().forEach((b) => (b.checked = chosen.has(b.value)));
+    count();
+    renderOrder();
+  }
   function renderList() {
     const mons = sgMonList(f);
     el("sgList").innerHTML = mons.length
@@ -429,40 +438,37 @@ function openSuggestModal(preset) {
     renderOrder();
   }
 
+  // đổi bộ lọc: bỏ tích môn không còn trong danh sách, vì bộ xếp lịch chỉ dùng lớp trong bộ lọc
+  function refilter() {
+    fillFilters();
+    const co = new Set(sgMonList(f).map((m) => m.maMon));
+    setAll(order.filter((m) => co.has(m)));
+    renderList();
+  }
   fillFilters();
   renderList();
 
   el("sgKhoa").onchange = (e) => {
     f.khoa = e.target.value;
-    fillFilters();
-    renderList();
+    refilter();
   };
   el("sgNganh").onchange = (e) => {
     f.nganh = e.target.value;
-    fillFilters();
-    renderList();
+    refilter();
   };
   el("sgLop").onchange = (e) => {
     f.lop = e.target.value;
-    renderList();
+    refilter();
   };
   el("sgUse").onchange = (e) => {
     usePrio = e.target.checked;
     renderOrder();
   };
   el("sgAll").onclick = () => {
-    boxes().forEach((b) => {
-      b.checked = true;
-      setChosen(b.value, true);
-    });
-    count();
+    setAll([...new Set([...order, ...boxes().map((b) => b.value)])]);
   };
   el("sgNone").onclick = () => {
-    boxes().forEach((b) => {
-      b.checked = false;
-      setChosen(b.value, false);
-    });
-    count();
+    setAll([]); // bỏ cả môn đã chọn nằm ngoài bộ lọc
   };
   el("modalBox")
     .querySelectorAll(".m-fmt")
@@ -555,7 +561,7 @@ function renderSuggestResult(R, idx, week = 0) {
      }
      ${lech.length ? `<p class="m-note">Chưa xếp được buổi ${tenBuoi}: ${lech.map((p) => esc(p.c.ten) + (hetBuoi(p) ? ` (không có lớp ${tenBuoi})` : "")).join(", ")}.</p>` : ""}
      ${ok.some((p) => p.c.nghi) ? `<p class="m-note warn">⚠ File nguồn ghi trùng dòng, có thể thiếu tiết: ${ok.filter((p) => p.c.nghi).map((p) => esc(p.c.ten) + " nhóm " + esc(p.c.nhom)).join(", ")}. Hãy đối chiếu lịch chính thức.</p>` : ""}
-     ${missing.length ? `<p class="m-note warn">Không có lớp trong bộ lọc đang chọn: ${missing.map((x) => esc(sgTen(x))).join(", ")}.</p>` : ""}
+     ${missing.length ? `<p class="m-note warn">Không có lớp trong bộ lọc đang chọn: ${missing.slice(0, 5).map((x) => esc(sgTen(x))).join(", ")}${missing.length > 5 ? ` và ${missing.length - 5} môn khác` : ""}.</p>` : ""}
      <div class="sg-head"><span class="m-lb">Xem trước</span><span class="sp"></span>
        <div class="sel sel-sm"><select id="sgWk" aria-label="Tuần xem trước">${[0, ...ALL_WEEKS]
          .map(
