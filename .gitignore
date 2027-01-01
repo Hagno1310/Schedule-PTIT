@@ -5,3 +5,4 @@ docs/~$*
 backend/data/*.xlsx
 backend/data/~$*
 .vscode/
+.wrangler/

@@ -81,9 +81,9 @@ Mỗi lần import ghi `backend/data/<slug>.json` (vd `hk1-2026-2027.json`) và 
 
 Chỉ cần đưa **thư mục `frontend/`** lên hosting tĩnh (Netlify Drop / GitHub Pages / Vercel / Cloudflare Pages). Không cần `backend/` và `docs/`. Bản tĩnh chỉ có **một học kỳ** (kỳ vừa chạy `build_data.py`). Nút *Nhập Excel* sẽ không dùng được trên bản tĩnh (cần backend) — cập nhật dữ liệu bằng `build_data.py` rồi deploy lại.
 
-**Cloudflare (Set up your application):** Project name `schedule-ptit` (trùng `name` trong `wrangler.jsonc`), *Build command* để trống, *Deploy command* `npx wrangler deploy`. Mỗi lần push lên `main` sẽ tự deploy.
+**Cloudflare Pages** (<https://schedule-ptit.pages.dev>): *Build command* để trống, *Build output directory* `frontend` (đã khai trong `wrangler.jsonc`). Mỗi lần push lên `main` sẽ tự deploy.
 
-Ảnh xem trước khi gửi link là `frontend/assets/og.png`, lấy qua GitHub nên repo phải để công khai.
+Ảnh xem trước khi gửi link là `frontend/assets/og.png`. Đổi tên miền thì sửa các URL `schedule-ptit.pages.dev` trong `frontend/index.html`.
 
 ## Tính năng
 

@@ -1,0 +1,2 @@
+# Link cu khi trang con nam o /frontend/
+/frontend/* /:splat 301

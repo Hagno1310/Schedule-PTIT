@@ -1,7 +1,7 @@
 {
-  // Cloudflare Workers: chỉ phục vụ file tĩnh trong frontend/, không cần build.
-  // "name" phải trùng Project name đặt trên Cloudflare.
+  // Cloudflare Pages: chỉ đưa thư mục frontend/ lên, không cần build.
+  // "name" phải trùng tên dự án trên Cloudflare.
   "name": "schedule-ptit",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./frontend" }
+  "pages_build_output_dir": "./frontend"
 }
