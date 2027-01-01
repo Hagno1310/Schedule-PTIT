@@ -1,0 +1,7 @@
+{
+  // Cloudflare Workers: chỉ phục vụ file tĩnh trong frontend/, không cần build.
+  // "name" phải trùng Project name đặt trên Cloudflare.
+  "name": "schedule-ptit",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./frontend" }
+}

@@ -257,6 +257,8 @@ def extract(xlsx_path, semester=None, source_name=None):
             "th": [{"to": to, "sessions": dedup(co["thGroups"][to])}
                    for to in sorted(co["thGroups"])],
         })
+        if len(out_courses[-1]["lt"]) < len(co["lt"]):
+            out_courses[-1]["nghi"] = True   # file ghi 2 dong LT y het nhau -> co the thieu tiet
 
     if not out_courses:
         raise ExtractError("Khong doc duoc lop hoc phan nao - file khong dung bieu mau DKGD.")

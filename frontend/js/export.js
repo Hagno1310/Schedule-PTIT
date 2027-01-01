@@ -50,7 +50,7 @@ function openExportModal() {
         )
         .join("") +
       `</div></div>` +
-      `<div class="m-field" id="mNameField"><span class="m-lb">Tên file</span><div class="m-file"><input id="mName" type="text" value="lich-hoc-iuclub" spellcheck="false"/><span class="m-ext" id="mExt">.xlsx</span></div></div>` +
+      `<div class="m-field" id="mNameField"><span class="m-lb">Tên file</span><div class="m-file"><input id="mName" aria-label="Tên file" type="text" value="lich-hoc-iuclub" spellcheck="false"/><span class="m-ext" id="mExt">.xlsx</span></div></div>` +
       `<div class="m-foot"><button class="btn" id="mCancel">Hủy</button><button class="btn primary" id="mOk">Xuất</button></div>`,
   );
   let fmt = "xlsx";

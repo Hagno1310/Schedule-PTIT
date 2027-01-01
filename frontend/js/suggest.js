@@ -1,6 +1,6 @@
 /* Goi y tu xep lich: chon mon -> thu moi to hop nhom/to TH khong trung, chon ban tot nhat */
 
-const SG_LIMIT = 400000; // tran so nhanh duyet
+const ALL_WEEKS = Array.from({ length: MAXWEEK }, (_, i) => i + 1);
 const SG_MS = 1200; // tran thoi gian (ms) - dung lai va tra ban tot nhat tim duoc
 
 /* Moi mon -> cac lua chon (moi nhom x moi to TH). Them lua chon "bo qua" o cuoi
@@ -13,44 +13,68 @@ function sgMatch(c, f) {
   );
 }
 
+/* Buoi hoc dang bitmask de so trung nhanh (tiet va tuan deu < 31) - tuong duong overlap() */
+const sgCell = (s) => ({
+  thu: s.thu,
+  tiet: ((1 << s.soTiet) - 1) << s.tietBD,
+  tuan: s.tuan.length ? s.tuan.reduce((m, w) => m | (1 << w), 0) : -1,
+  day: s.online ? 0 : 1,
+  early: s.tietBD === 1 ? 1 : 0,
+});
+const sgHit = (a, b) => (a.tiet & b.tiet) !== 0 && (a.tuan & b.tuan) !== 0;
+
 function sgOptions(maMon, f) {
-  const options = [];
+  const options = [],
+    same = new Map();
   for (const c of COURSES) {
     if (c.maMon !== maMon || !sgMatch(c, f)) continue;
     const groups = c.th.length ? c.th : [null];
     for (const g of groups) {
       const sessions = [...c.lt, ...(g ? g.sessions : [])];
       if (!sessions.length) continue;
-      options.push({ id: c.id, to: g ? g.to : null, c, sessions });
+      const o = { id: c.id, to: g ? g.to : null, c, sessions, cells: sessions.map(sgCell), alt: [] };
+      // nhom hoc trung het gio (chi khac phong/GV) thi thay the duoc cho nhau -> chi thu mot nhom
+      const key = JSON.stringify(o.cells.map((x) => Object.values(x).join()).sort());
+      if (same.has(key)) same.get(key).alt.push(o);
+      else {
+        same.set(key, o);
+        options.push(o);
+      }
     }
   }
-  options.push({ skip: true, maMon, sessions: [] });
+  options.push({ skip: true, maMon, sessions: [], cells: [] });
   return { maMon, options };
 }
 
+/* Tiết trống = số tiết ngồi chờ ở trường, trung bình mỗi tuần có học.
+   Phải tính theo TỪNG TUẦN (các buổi khác tuần không ở cạnh nhau) và bỏ buổi online. */
 function sgMetrics(picks) {
-  const sessions = picks.flatMap((p) => p.sessions);
   const days = new Set(),
-    byDay = {};
-  let early = 0;
-  for (const s of sessions) {
-    if (!s.online) days.add(s.thu);
-    if (s.tietBD === 1) early++;
-    (byDay[s.thu] = byDay[s.thu] || []).push(s);
-  }
+    early = new Set(),
+    slots = {}; // tuan*10+thu -> bitmask tiet
+  const weeks = new Set();
+  for (const p of picks)
+    for (const s of p.sessions) {
+      if (s.tietBD === 1) early.add(s.thu);
+      if (s.online) continue;
+      days.add(s.thu);
+      const mask = ((1 << s.soTiet) - 1) << s.tietBD;
+      for (const w of s.tuan.length ? s.tuan : ALL_WEEKS) {
+        weeks.add(w);
+        slots[w * 10 + s.thu] |= mask;
+      }
+    }
   let gaps = 0;
-  for (const d of Object.keys(byDay)) {
-    const ss = byDay[d];
-    const lo = Math.min(...ss.map((s) => s.tietBD));
-    const hi = Math.max(...ss.map((s) => s.tietBD + s.soTiet - 1));
-    const busy = ss.reduce((n, s) => n + s.soTiet, 0);
-    gaps += Math.max(0, hi - lo + 1 - busy);
+  for (const k in slots) {
+    let m = slots[k];
+    m >>>= 31 - Math.clz32(m & -m); // bo cac tiet trong truoc buoi dau
+    for (let hi = 31 - Math.clz32(m); hi >= 0; hi--) if (!((m >> hi) & 1)) gaps++;
   }
   return {
     skips: picks.filter((p) => p.skip).length,
     days: days.size,
-    early,
-    gaps,
+    early: early.size,
+    gaps: weeks.size ? Math.round((gaps / weeks.size) * 10) / 10 : 0,
   };
 }
 
@@ -109,36 +133,72 @@ function sgSolve(mons, criterion, f, prio) {
     if (sols.length > SG_KEEP) seen.delete(sols.pop().key);
   };
   const picks = [],
-    used = {}; // gom buoi da xep theo Thu -> chi so sanh trong cung ngay
-  const put = (s) => (used[s.thu] = used[s.thu] || []).push(s);
+    used = Array.from({ length: 9 }, () => []), // buoi da xep, gom theo Thu (2..8)
+    nDay = new Array(9).fill(0), // so buoi den truong / buoi tiet 1 moi Thu
+    nEarly = new Array(9).fill(0);
+  const wDay = criterion === "early" ? 10 : criterion === "compact" ? 20 : 100,
+    wEarly = criterion === "early" ? 100 : criterion === "compact" ? 0 : 2;
+  const skipCost = (o) =>
+    10000 + 2000 * (prio.size - (prio.has(o.maMon) ? prio.get(o.maMon) : prio.size));
+  // diem tang them (ngay moi + buoi tiet 1 moi) neu chon o luc nay
+  const added = (o) => {
+    let d = 0,
+      e = 0;
+    for (const c of o.cells) {
+      if (c.day && !nDay[c.thu]) d |= 1 << c.thu;
+      if (c.early && !nEarly[c.thu]) e |= 1 << c.thu;
+    }
+    let n = 0;
+    for (; d; d &= d - 1) n += wDay;
+    for (; e; e &= e - 1) n += wEarly;
+    return n;
+  };
+  // cost = can duoi cua diem (chi tang dan) -> vuot ban kem nhat dang giu thi cat nhanh.
+  // Duyet theo muc: moi vong chi xet cost <= cap, roi noi cap -> lich it ngay luon duoc xet truoc,
+  // het gio giua chung van co ban tot.
+  let cap = 0,
+    done = -1, // muc da duyet xong o vong truoc
+    over = Infinity; // cost nho nhat vua bi cap chan
   function rec(i, cost) {
     if (stopped) return;
     if ((++nodes & 1023) === 0 && performance.now() - t0 > SG_MS) stopped = true;
-    if (nodes > SG_LIMIT) stopped = true;
-    // chi phi bo mon da vuot ban kem nhat dang giu -> nhanh nay khong the vao top
-    if (sols.length >= SG_KEEP && cost >= worst()) return;
     if (i === list.length) {
-      keep(sgScore(picks, criterion, prio));
+      if (cost > done) keep(sgScore(picks, criterion, prio));
       return;
     }
-    for (const o of list[i].options) {
-      if (stopped) return;
-      if (o.sessions.some((s) => (used[s.thu] || []).some((u) => overlap(s, u))))
-        continue;
+    const next = [];
+    for (const o of list[i].options)
+      if (!o.cells.some((c) => used[c.thu].some((u) => sgHit(c, u))))
+        next.push([cost + (o.skip ? skipCost(o) : added(o)), o]);
+    next.sort((a, b) => a[0] - b[0]); // thu nhom re nhat truoc -> som co ban tot de cat nhanh
+    for (const [c, o] of next) {
+      if (stopped || (sols.length >= SG_KEEP && c >= worst())) return;
+      if (c > cap) {
+        over = Math.min(over, c);
+        return; // da sap tang dan -> phan con lai cung vuot
+      }
       picks.push(o);
-      const marks = o.sessions.map((s) => (put(s), s.thu));
-      rec(
-        i + 1,
-        cost +
-          (o.skip
-            ? 10000 + 2000 * (prio.size - (prio.has(o.maMon) ? prio.get(o.maMon) : prio.size))
-            : 0),
-      );
-      for (const thu of marks) used[thu].pop();
+      for (const x of o.cells) {
+        used[x.thu].push(x);
+        nDay[x.thu] += x.day;
+        nEarly[x.thu] += x.early;
+      }
+      rec(i + 1, c);
+      for (const x of o.cells) {
+        used[x.thu].pop();
+        nDay[x.thu] -= x.day;
+        nEarly[x.thu] -= x.early;
+      }
       picks.pop();
     }
   }
-  rec(0, 0);
+  while (!stopped) {
+    over = Infinity;
+    rec(0, 0);
+    if (over === Infinity || (sols.length >= SG_KEEP && over >= worst())) break;
+    done = cap;
+    cap = Math.max(over, cap + wDay);
+  }
   return {
     best: sols[0] || null,
     sols,
@@ -167,13 +227,9 @@ function sgLopList(f) {
   const pool = COURSES.filter(
     (c) => (!f.khoa || c.khoa === f.khoa) && (!f.nganh || c.nganh === f.nganh),
   );
-  return [...new Set(pool.flatMap((c) => c.lop))].sort((a, b) => {
-    const pa = a.replace(/\d.*/, ""),
-      pb = b.replace(/\d.*/, "");
-    return pa === pb
-      ? (parseInt(a) || 0) - (parseInt(b) || 0)
-      : pa.localeCompare(pb);
-  });
+  return [...new Set(pool.flatMap((c) => c.lop))].sort((a, b) =>
+    a.localeCompare(b, "vi", { numeric: true }),
+  );
 }
 
 const sgOpt = (items, cur, allLabel) =>
@@ -212,14 +268,15 @@ function openSuggestModal(preset) {
   const tenOf = {};
   for (const c of COURSES) if (!tenOf[c.maMon]) tenOf[c.maMon] = c.ten;
   let criterion = (preset && preset.criterion) || "days";
+  let usePrio = !!(preset && preset.usePrio); // mac dinh: cac mon ngang nhau
 
   openModal(
     `<h3>Gợi ý xếp lịch</h3>
      <p class="m-note">Chọn môn cần học — máy thử mọi tổ hợp nhóm / tổ TH để không trùng lịch.</p>
      <div class="sg-bar">
-       <div class="sel sel-sm"><select id="sgKhoa"></select></div>
-       <div class="sel sel-sm"><select id="sgNganh"></select></div>
-       <div class="sel sel-sm"><select id="sgLop"></select></div>
+       <div class="sel sel-sm"><select id="sgKhoa" aria-label="Khóa"></select></div>
+       <div class="sel sel-sm"><select id="sgNganh" aria-label="Ngành"></select></div>
+       <div class="sel sel-sm"><select id="sgLop" aria-label="Lớp"></select></div>
      </div>
      <div class="sg-cols">
        <div>
@@ -233,9 +290,9 @@ function openSuggestModal(preset) {
        </div>
        <div>
          <div class="sg-head">
-           <span class="m-lb">Thứ tự ưu tiên</span>
+           <span class="m-lb">Môn đã chọn</span>
            <span class="sp"></span>
-           <span class="sg-hint">môn cuối bị bỏ trước</span>
+           <label class="sg-hint sg-use" title="Khi không xếp vừa hết, môn ở cuối danh sách bị bỏ trước"><input type="checkbox" id="sgUse" ${usePrio ? "checked" : ""}/>Xếp thứ tự ưu tiên</label>
          </div>
          <ol class="sg-list sg-prio" id="sgOrder"></ol>
        </div>
@@ -269,9 +326,13 @@ function openSuggestModal(preset) {
       ? order
           .map(
             (m, i) =>
-              `<li class="sg-pi"><b>${i + 1}</b><span>${esc(tenOf[m] || m)}</span>
-               <button data-mv="${i}" data-d="-1" title="Lên" ${i === 0 ? "disabled" : ""}>▲</button>
-               <button data-mv="${i}" data-d="1" title="Xuống" ${i === order.length - 1 ? "disabled" : ""}>▼</button>
+              `<li class="sg-pi">${usePrio ? `<b>${i + 1}</b>` : ""}<span>${esc(tenOf[m] || m)}</span>
+               ${
+                 usePrio
+                   ? `<button data-mv="${i}" data-d="-1" title="Lên" ${i === 0 ? "disabled" : ""}>▲</button>
+               <button data-mv="${i}" data-d="1" title="Xuống" ${i === order.length - 1 ? "disabled" : ""}>▼</button>`
+                   : ""
+               }
                <button data-rm="${esc(m)}" title="Bỏ chọn" class="x">×</button></li>`,
           )
           .join("")
@@ -349,6 +410,10 @@ function openSuggestModal(preset) {
     f.lop = e.target.value;
     renderList();
   };
+  el("sgUse").onchange = (e) => {
+    usePrio = e.target.checked;
+    renderOrder();
+  };
   el("sgAll").onclick = () => {
     boxes().forEach((b) => {
       b.checked = true;
@@ -383,13 +448,13 @@ function openSuggestModal(preset) {
     }
     el("mOk").textContent = "Đang xếp…";
     el("mOk").disabled = true;
-    setTimeout(() => showSuggestResult([...order], criterion, f), 20);
+    setTimeout(() => showSuggestResult([...order], criterion, f, usePrio), 20);
   };
 }
 
-function showSuggestResult(mons, criterion, f) {
-  // mons theo dung thu tu uu tien nguoi dung sap
-  const prio = new Map(mons.map((m, i) => [m, i]));
+function showSuggestResult(mons, criterion, f, usePrio) {
+  // co uu tien: hang = vi tri trong danh sach; khong: moi mon cung hang -> bo it mon nhat
+  const prio = new Map(mons.map((m, i) => [m, usePrio ? i : 0]));
   const { sols, nodes, stopped, ms } = sgSolve(mons, criterion, f, prio);
   if (!sols.length) {
     openModal(
@@ -399,14 +464,14 @@ function showSuggestResult(mons, criterion, f) {
     );
     el("mCancel").onclick = closeModal;
     el("mBack").onclick = () =>
-      openSuggestModal({ order: mons, criterion, f });
+      openSuggestModal({ order: mons, criterion, f, usePrio });
     return;
   }
-  renderSuggestResult({ sols, nodes, stopped, ms, mons, criterion, f }, 0);
+  renderSuggestResult({ sols, nodes, stopped, ms, mons, criterion, f, usePrio }, 0);
 }
 
 /* Hien 1 trong cac phuong an tim duoc; "Phương án khác" lat sang ban ke tiep */
-function renderSuggestResult(R, idx) {
+function renderSuggestResult(R, idx, week = 0) {
   const cur = R.sols[idx];
   const ok = cur.picks.filter((p) => !p.skip);
   const skipped = cur.picks.filter((p) => p.skip);
@@ -424,25 +489,44 @@ function renderSuggestResult(R, idx) {
       ...(p.to ? p.c.th.find((g) => g.to === p.to).sessions : []),
     ]);
   const more = R.sols.length > 1;
+  const altOf = (p) => {
+    const a = [...new Set(p.alt.filter((x) => x.id !== p.id).map((x) => x.c.nhom))];
+    return a.length
+      ? `<em title="Cùng giờ học, khác phòng hoặc giảng viên: nhóm ${esc(a.join(", "))}">hoặc nhóm ${esc(a.slice(0, 4).join(", "))}${a.length > 4 ? "…" : ""}</em>`
+      : "";
+  };
+  const added = ok.map((p) => ({ id: p.id, to: p.to }));
+  const inScope = new Set(cur.picks.map((p) => (p.skip ? p.maMon : p.c.maMon)));
+  const missing = R.mons.filter((x) => !inScope.has(x)); // khong co lop nao trong bo loc
   openModal(
     `<h3>Phương án gợi ý <span class="sg-idx">${idx + 1}/${R.sols.length}</span></h3>
      <div class="sg-stats" title="Đã thử ${R.nodes.toLocaleString("vi")} tổ hợp trong ${R.ms} ms${R.stopped ? " (dừng sớm ở mức giới hạn)" : ""}">
-       ${pill(ok.length, "lớp HP", "on")}${pill(tc, "tín chỉ", "on")}${pill(m.days, "ngày đến trường")}${pill(m.early, "buổi tiết 1")}${pill(m.gaps, "tiết trống")}
+       ${pill(ok.length, "lớp HP", "on")}${pill(tc, "tín chỉ", "on")}${pill(m.days, "ngày đến trường")}${pill(m.early, "buổi tiết 1")}${pill(String(m.gaps).replace(".", ","), "tiết trống/tuần")}
        ${scope ? `<span class="sg-pill scope">${esc(scope)}</span>` : ""}
      </div>
-     <div class="sg-list two cards">${ok
-       .map(
-         (p) =>
-           `<div class="sg-item col"><span>${esc(p.c.ten)}</span><i>Nhóm ${esc(p.c.nhom)}${p.to ? " · Tổ " + esc(p.to) : ""}</i><u>${esc(brief(p))}</u></div>`,
-       )
-       .join("")}</div>
      ${
        skipped.length
-         ? `<p class="m-note warn">Phải bỏ ${skipped.length} môn (ưu tiên thấp nhất): ${skipped
+         ? `<p class="m-note warn">Phải bỏ ${skipped.length} môn${R.usePrio ? " (ưu tiên thấp nhất)" : ""}: ${skipped
              .map((p) => esc(sgTen(p.maMon)))
              .join(", ")} — mọi nhóm đều trùng với các môn khác.</p>`
          : ""
      }
+     ${ok.some((p) => p.c.nghi) ? `<p class="m-note warn">⚠ File nguồn ghi trùng dòng, có thể thiếu tiết: ${ok.filter((p) => p.c.nghi).map((p) => esc(p.c.ten) + " nhóm " + esc(p.c.nhom)).join(", ")}. Hãy đối chiếu lịch chính thức.</p>` : ""}
+     ${missing.length ? `<p class="m-note warn">Không có lớp trong bộ lọc đang chọn: ${missing.map((x) => esc(sgTen(x))).join(", ")}.</p>` : ""}
+     <div class="sg-head"><span class="m-lb">Xem trước</span><span class="sp"></span>
+       <div class="sel sel-sm"><select id="sgWk" aria-label="Tuần xem trước">${[0, ...ALL_WEEKS]
+         .map(
+           (w) =>
+             `<option value="${w}" ${w === week ? "selected" : ""}>${w ? `Tuần ${w}${weekStartDM(w) ? " · " + weekStartDM(w) : ""}` : "Tất cả tuần"}</option>`,
+         )
+         .join("")}</select></div></div>
+     <div id="sgPrev">${miniBoard(added, week)}</div>
+     <div class="sg-list two cards">${ok
+       .map(
+         (p) =>
+           `<div class="sg-item col"><span>${esc(p.c.ten)}</span><i>Nhóm ${esc(p.c.nhom)}${p.to ? " · Tổ " + esc(p.to) : ""}</i><u>${esc(brief(p))}</u>${altOf(p)}</div>`,
+       )
+       .join("")}</div>
      <div class="m-foot">
        <button class="btn" id="mBack">Chọn lại môn</button>
        <button class="btn" id="mNext" ${more ? "" : "disabled title='Chỉ tìm được một phương án'"}>Phương án khác</button>
@@ -450,11 +534,15 @@ function renderSuggestResult(R, idx) {
      </div>`,
     true,
   );
+  el("sgWk").onchange = (e) => {
+    week = +e.target.value;
+    el("sgPrev").innerHTML = miniBoard(added, week);
+  };
   el("mBack").onclick = () =>
-    openSuggestModal({ order: R.mons, criterion: R.criterion, f: R.f });
+    openSuggestModal({ order: R.mons, criterion: R.criterion, f: R.f, usePrio: R.usePrio });
   if (more)
     el("mNext").onclick = () =>
-      renderSuggestResult(R, (idx + 1) % R.sols.length);
+      renderSuggestResult(R, (idx + 1) % R.sols.length, week);
   el("mOk").onclick = () => {
     closeModal();
     addPlan(
@@ -463,7 +551,7 @@ function renderSuggestResult(R, idx) {
           hour: "2-digit",
           minute: "2-digit",
         }),
-      ok.map((p) => ({ id: p.id, to: p.to })),
+      added,
     );
   };
 }

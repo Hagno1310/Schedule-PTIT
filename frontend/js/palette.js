@@ -109,6 +109,7 @@ function renderPalette() {
     box.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Không có học phần khớp bộ lọc.<br>Thử đổi khóa, ngành hoặc lớp.</div>`;
     return;
   }
+  const focused = box.contains(document.activeElement) && document.activeElement.dataset.id;
   box.innerHTML =
     list.slice(0, MAX_CARDS).map(cardHTML).join("") +
     (list.length > MAX_CARDS
@@ -116,6 +117,7 @@ function renderPalette() {
       : "");
   box.querySelectorAll(".card").forEach((card) => {
     const id = card.dataset.id;
+    if (focused === id) card.focus({ preventScroll: true });
     if (card.classList.contains("ok-card")) {
       card.addEventListener("dragstart", (e) => {
         e.dataTransfer.setData("text/plain", id);
@@ -154,7 +156,7 @@ function cardHTML(c) {
   const hasOnline = allSessions(c).some((s) => s.online);
   const ltBrief = c.lt.length ? sessionsBrief(c.lt) : "";
   const thBrief = nTh ? sessionsBrief(c.th[0].sessions) : "";
-  return `<article class="card ${nTh ? "has-th" : ""} ${cls}" ${drag} data-id="${esc(c.id)}">
+  return `<article class="card ${nTh ? "has-th" : ""} ${cls}" ${drag} data-id="${esc(c.id)}" role="button" tabindex="0" aria-pressed="${st.state === "added"}"${st.state === "conflict" ? ' aria-disabled="true"' : ""}>
     <div class="cmeta"><span title="Mã lớp học phần">${esc(c.maLop || c.maMon)}</span><span>·</span><span>Nhóm ${esc(c.nhom)}</span><span>·</span><span>K${esc(c.khoa)}</span></div>
     <h3 class="cname">${esc(c.ten)}</h3>
     <div class="cwhen">
@@ -164,6 +166,7 @@ ${thBrief ? `<div class="wrow"><span class="wl th">TH</span><span class="wt">${e
     <div class="ctags">
 ${c.soTC ? `<span class="tag tc">${esc(c.soTC)} TC</span>` : ""}
 ${c.syso ? `<span class="tag ss" title="Sỹ số lớp học phần theo file DKGD">${esc(c.syso)} SV</span>` : ""}
+${c.nghi ? `<span class="tag nghi" title="File nguồn ghi hai dòng giống hệt nhau, có thể thiếu tiết. Hãy đối chiếu lịch chính thức.">⚠ Kiểm tra lịch</span>` : ""}
 ${hasOnline ? `<span class="tag onl">Online</span>` : ""}
 ${c.lop
   .slice(0, 2)

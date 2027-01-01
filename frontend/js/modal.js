@@ -1,21 +1,57 @@
 /* Modal dung chung */
 /* ---------------- Modal dùng chung ---------------- */
+let modalOpener = null; // trả focus về nút đã mở modal khi đóng
 function openModal(html, wide) {
+  if (!el("modalOverlay").classList.contains("show")) modalOpener = document.activeElement;
   // wide = true -> .wide (720px) | "xwide" -> .xwide (1060px, dùng cho so sánh)
   el("modalBox").classList.toggle("wide", wide === true);
   el("modalBox").classList.toggle("xwide", wide === "xwide");
   el("modalBox").innerHTML = html;
+  const h = el("modalBox").querySelector("h3");
+  el("modalBox").setAttribute("aria-label", h ? h.textContent.trim() : "");
   el("modalOverlay").classList.add("show");
+  el("modalBox").scrollTop = 0;
+  el("modalBox").focus({ preventScroll: true });
 }
 function closeModal() {
   el("modalOverlay").classList.remove("show");
   el("modalBox").innerHTML = "";
+  if (modalOpener && modalOpener.isConnected) modalOpener.focus({ preventScroll: true });
+  modalOpener = null;
 }
 el("modalOverlay").addEventListener("mousedown", (e) => {
   if (e.target === el("modalOverlay")) closeModal();
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeModal();
+  const open = el("modalOverlay").classList.contains("show");
+  if (e.key === "Escape") {
+    if (open) closeModal();
+    else closePop();
+  } else if (e.key === "Tab" && open) {
+    // giữ Tab trong modal
+    const f = [...el("modalBox").querySelectorAll("button,select,input,a[href],[tabindex='0']")].filter(
+      (x) => !x.disabled && x.offsetParent,
+    );
+    if (!f.length) return;
+    const first = f[0],
+      last = f[f.length - 1],
+      cur = document.activeElement;
+    if (e.shiftKey && (cur === first || cur === el("modalBox"))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && cur === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  } else if (
+    (e.key === "Enter" || e.key === " ") &&
+    e.target.matches &&
+    e.target.matches(".card,.blk,label.btn")
+  ) {
+    e.preventDefault(); // thẻ, buổi học và nút chọn file dùng được bằng bàn phím
+    e.target.click();
+    if (e.target.matches(".blk")) el("popRm").focus();
+  }
 });
 function openConfirm({
   title,

@@ -65,11 +65,14 @@ function tietShort(tbd, st) {
 }
 function weekLabel(w) {
   if (!w || !w.length) return "Cả kỳ";
-  const a = w[0],
-    b = w[w.length - 1];
-  return w.length === b - a + 1
-    ? `Tuần ${a}–${b}`
-    : `Tuần ${w.join(", ")}`;
+  // [1,2,3,7,8] -> "Tuần 1–3, 7–8"
+  const runs = [];
+  for (const x of w) {
+    const r = runs[runs.length - 1];
+    if (r && x === r[1] + 1) r[1] = x;
+    else runs.push([x, x]);
+  }
+  return "Tuần " + runs.map(([a, b]) => (a === b ? a : a + "–" + b)).join(", ");
 }
 function esc(s) {
   return String(s == null ? "" : s).replace(

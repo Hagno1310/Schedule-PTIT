@@ -157,7 +157,13 @@ function renderBoard() {
       const h = it.s.soTiet * rowh;
       const short = it.s.soTiet <= 1;
       const div = document.createElement("div");
-      div.className = `blk ${it.kind} ${it.conflict ? "conflict" : ""} ${short ? "sm" : ""}`;
+      div.className = `blk ${it.kind} ${it.conflict ? "conflict" : ""} ${short ? "sm" : ""} ${laneW < 34 ? "narrow" : ""}`;
+      div.tabIndex = 0;
+      div.setAttribute("role", "button");
+      div.setAttribute(
+        "aria-label",
+        `${it.c.ten}, ${THU_NAME[it.s.thu]} ${tietShort(it.s.tietBD, it.s.soTiet)}, ${it.s.online ? "online" : "phòng " + it.s.phong}${it.conflict ? ", trùng lịch" : ""}`,
+      );
       div.style.cssText = `left:${left + 3}px; top:${top + 3}px; width:${laneW - 6}px; height:${h - 6}px`;
       const room = it.s.online
         ? "Online"

@@ -81,6 +81,10 @@ Mỗi lần import ghi `backend/data/<slug>.json` (vd `hk1-2026-2027.json`) và 
 
 Chỉ cần đưa **thư mục `frontend/`** lên hosting tĩnh (Netlify Drop / GitHub Pages / Vercel / Cloudflare Pages). Không cần `backend/` và `docs/`. Bản tĩnh chỉ có **một học kỳ** (kỳ vừa chạy `build_data.py`). Nút *Nhập Excel* sẽ không dùng được trên bản tĩnh (cần backend) — cập nhật dữ liệu bằng `build_data.py` rồi deploy lại.
 
+**Cloudflare (Set up your application):** Project name `schedule-ptit` (trùng `name` trong `wrangler.jsonc`), *Build command* để trống, *Deploy command* `npx wrangler deploy`. Mỗi lần push lên `main` sẽ tự deploy.
+
+Ảnh xem trước khi gửi link là `frontend/assets/og.png`, lấy qua GitHub nên repo phải để công khai.
+
 ## Tính năng
 
 **Chọn học phần**
@@ -101,7 +105,7 @@ Chỉ cần đưa **thư mục `frontend/`** lên hosting tĩnh (Netlify Drop / 
 
 - **Nhiều phương án**: lưu song song vài bộ lịch, đổi qua lại rồi chốt (ô chọn trong khung *Đã chọn*; menu ⋯ để tạo / nhân bản / đổi tên / xóa).
 - **So sánh 2 phương án** (menu ⋯): hai thời khóa biểu thu nhỏ nằm hai bên, nút đổi tuần ở giữa, chỉ số nào tốt hơn tô xanh, mở thẳng phương án đang xem.
-- **Gợi ý tự xếp lịch**: lọc Khóa / Ngành / Lớp ngay trong modal (bộ xếp lịch chỉ dùng lớp HP đúng phạm vi đó), chọn môn cần học, sắp **thứ tự ưu tiên** bằng ▲▼ — khi không nhét vừa hết thì môn ở cuối bị bỏ trước. Ưu tiên xếp theo *ít ngày đến trường* / *không học tiết 1* / *ít tiết trống*; giữ 8 cách xếp để bấm **Phương án khác** xem lần lượt, rồi lưu thành phương án mới.
+- **Gợi ý tự xếp lịch**: lọc Khóa / Ngành / Lớp ngay trong modal (bộ xếp lịch chỉ dùng lớp HP đúng phạm vi đó), chọn môn cần học, có thể bật **thứ tự ưu tiên** và sắp bằng ▲▼ (mặc định tắt: các môn ngang nhau, bỏ ít môn nhất) — khi bật, nếu không nhét vừa hết thì môn ở cuối bị bỏ trước. Ưu tiên xếp theo *ít ngày đến trường* / *không học tiết 1* / *ít tiết trống*; giữ 8 cách xếp để bấm **Phương án khác** xem lần lượt, có **lịch xem trước theo tuần** ngay trong kết quả, rồi lưu thành phương án mới.
 - **Cảnh báo mềm** (không chặn): học ≥5 tiết liền, đổi nhà mà không kịp nghỉ, vượt trần 24 TC, tuần phải đến trường cả 6 ngày.
 
 **Xuất / nhập / chia sẻ**

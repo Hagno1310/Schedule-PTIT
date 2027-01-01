@@ -7,7 +7,22 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <link rel="icon" type="image/png" href="assets/favicon.png" />
-    <title>Xếp lịch học · IU Club</title>
+    <title>Xếp lịch học PTIT · IU Club</title>
+    <meta name="description" content="Xếp thời khóa biểu PTIT miễn phí: chọn môn theo khóa và ngành, tự báo trùng lịch, gợi ý phương án ít ngày đến trường, xuất Excel, ảnh hoặc lịch .ics." />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="apple-touch-icon" href="assets/logo.png" />
+    <!-- Xem trước khi gửi link (Zalo, Messenger, Facebook...). Ảnh phải là URL tuyệt đối nên lấy từ GitHub: đổi tên miền không phải sửa, nhưng repo phải để công khai. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:site_name" content="IU Club" />
+    <meta property="og:title" content="Xếp lịch học PTIT · IU Club" />
+    <meta property="og:description" content="Xếp thời khóa biểu PTIT miễn phí: chọn môn theo khóa và ngành, tự báo trùng lịch, gợi ý phương án ít ngày đến trường, xuất Excel, ảnh hoặc lịch .ics." />
+    <meta property="og:image" content="https://raw.githubusercontent.com/Hagno1310/Schedule-PTIT/main/frontend/assets/og.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Thời khóa biểu tuần trên ứng dụng Xếp lịch học PTIT" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -79,6 +94,8 @@
         <label
           class="btn"
           id="importBtn"
+          tabindex="0"
+          role="button"
           title="Nhập lịch từ file .xlsx / .csv / .json (do ứng dụng xuất ra)"
         >
           <svg
@@ -135,19 +152,19 @@
 
     <div class="filters" id="filterBar">
       <div class="fgroup" id="semGroup" style="display: none">
-        <label>Học kỳ</label>
+        <label for="semSel">Học kỳ</label>
         <div class="sel"><select id="semSel"></select></div>
       </div>
       <div class="fgroup">
-        <label>Khóa</label>
+        <label for="fKhoa">Khóa</label>
         <div class="sel"><select id="fKhoa"></select></div>
       </div>
       <div class="fgroup">
-        <label>Ngành</label>
+        <label for="fNganh">Ngành</label>
         <div class="sel"><select id="fNganh"></select></div>
       </div>
       <div class="fgroup">
-        <label>Lớp</label>
+        <label for="fLop">Lớp</label>
         <div class="sel"><select id="fLop"></select></div>
       </div>
       <div class="search">
@@ -164,6 +181,7 @@
           id="fSearch"
           type="text"
           placeholder="Tìm theo tên hoặc mã môn…"
+          aria-label="Tìm học phần theo tên, mã môn hoặc giảng viên"
           autocomplete="off"
         />
       </div>
@@ -300,7 +318,7 @@
             <div class="wk">
               <span class="wk-lb">Tuần</span>
               <button id="wkPrev" title="Tuần trước">◀</button>
-              <div class="sel"><select id="wkSel"></select></div>
+              <div class="sel"><select id="wkSel" aria-label="Tuần đang xem"></select></div>
               <button id="wkNext" title="Tuần sau">▶</button>
             </div>
           </div>
@@ -346,7 +364,7 @@
                 </svg>
                 <b>Chưa có lớp học phần nào</b>
                 <div class="be-hint be-desktop">
-                  Kéo thẻ học phần từ bên trái thả vào đây,<br />hoặc bấm vào
+                  Kéo thẻ học phần từ bên trái thả vào đây, hoặc bấm vào
                   thẻ để thêm.
                 </div>
                 <div class="be-hint be-mobile">
@@ -364,9 +382,9 @@
       </section>
     </div>
 
-    <div class="pop" id="pop"></div>
+    <div class="pop" id="pop" role="dialog" aria-label="Chi tiết buổi học"></div>
     <div class="modal-overlay" id="modalOverlay">
-      <div class="modal" id="modalBox"></div>
+      <div class="modal" id="modalBox" role="dialog" aria-modal="true" tabindex="-1"></div>
     </div>
 
     <script>
@@ -383,7 +401,9 @@
             "api/schedule" + (sem ? "?sem=" + encodeURIComponent(sem) : ""),
             { cache: "no-store" },
           );
-          if (r.ok) window.__SCHEDULE__ = await r.json();
+          // hosting tinh co the tra HTML cho moi duong dan -> chi tin khi la JSON
+          window.__API__ = /json/.test(r.headers.get("content-type") || "");
+          if (r.ok && window.__API__) window.__SCHEDULE__ = await r.json();
         } catch (e) {}
         if (!window.__SCHEDULE__) files.unshift("embedded-data");
         for (const f of files) {

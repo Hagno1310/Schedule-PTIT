@@ -1,35 +1,21 @@
 /* So sanh 2 phuong an: 2 thoi khoa bieu thu nho dat 2 ben, nut doi tuan o giua */
 
 function planStats(added) {
-  const blocks = currentBlocks(0, added);
-  const days = new Set(),
-    byDay = {};
-  let early = 0;
-  for (const b of blocks) {
-    if (!b.s.online) days.add(b.s.thu);
-    if (b.s.tietBD === 1) early++;
-    (byDay[b.s.thu] = byDay[b.s.thu] || []).push(b.s);
-  }
-  let gaps = 0;
-  for (const d of Object.keys(byDay)) {
-    const ss = byDay[d];
-    const lo = Math.min(...ss.map((s) => s.tietBD));
-    const hi = Math.max(...ss.map((s) => s.tietBD + s.soTiet - 1));
-    gaps += Math.max(
-      0,
-      hi - lo + 1 - ss.reduce((n, s) => n + s.soTiet, 0),
-    );
-  }
+  const m = sgMetrics(
+    added
+      .filter((a) => byId[a.id])
+      .map((a) => ({ sessions: placedBlocks([a]).map((b) => b.s) })),
+  );
   return {
     n: added.length,
     tc: added.reduce((n, a) => n + ((byId[a.id] && byId[a.id].soTC) || 0), 0),
-    days: days.size,
-    early,
-    gaps,
+    days: m.days,
+    early: m.early,
+    gaps: m.gaps,
   };
 }
 
-/* Lưới mini: cột 1 = số tiết, cột 2..7 = Thứ 2..7; mỗi buổi là 1 ô grid */
+/* Lưới mini: cột 1 = số tiết, cột 2..8 = Thứ 2..CN; mỗi buổi là 1 ô grid */
 function miniBoard(added, week) {
   const rows = MAXTIET;
   const lines = [];
@@ -38,15 +24,20 @@ function miniBoard(added, week) {
       `<div class="mini-t" style="grid-row:${t}">${t}</div>`,
       `<div class="mini-r" style="grid-row:${t}"></div>`,
     );
-  for (let i = 2; i <= 7; i++)
+  for (let i = 2; i <= DAYS.length + 1; i++)
     lines.push(`<div class="mini-c" style="grid-column:${i}"></div>`);
   const blocks = currentBlocks(week, added).sort(
     (a, b) => a.s.tietBD - b.s.tietBD,
   );
+  // buổi cùng giờ nhưng khác tuần: chia làn để không đè lên nhau
+  for (const d of DAYS) {
+    const { items, lanes } = layoutDay(blocks.filter((b) => b.s.thu === d.thu));
+    for (const b of items) b.lanes = lanes;
+  }
   for (const b of blocks) {
     const room = b.s.online ? "ONL" : b.s.phong;
     lines.push(
-      `<div class="mb ${b.kind}${b.conflict ? " bad" : ""}" style="grid-column:${b.s.thu};grid-row:${b.s.tietBD} / span ${b.s.soTiet}" title="${esc(
+      `<div class="mb ${b.kind}${b.conflict ? " bad" : ""}${b.s.soTiet === 1 ? " one" : ""}" style="grid-column:${b.s.thu};grid-row:${b.s.tietBD} / span ${b.s.soTiet}${b.lanes > 1 ? `;width:${100 / b.lanes}%;margin-left:${(100 * b.lane) / b.lanes}%` : ""}" title="${esc(
         b.c.ten +
           " · Nhóm " +
           b.c.nhom +
@@ -74,7 +65,7 @@ function openCompareModal() {
     wk = viewWeek;
 
   const sel = (id, cur) =>
-    `<div class="sel sel-sm"><select id="${id}">${state.plans
+    `<div class="sel sel-sm"><select id="${id}" aria-label="Phương án ${id === "cmpA" ? "bên trái" : "bên phải"}">${state.plans
       .map(
         (p, i) =>
           `<option value="${i}" ${i === cur ? "selected" : ""}>${esc(p.name)}</option>`,
@@ -88,7 +79,7 @@ function openCompareModal() {
       <span class="sg-pill on"><b>${st.n}</b>lớp</span>
       <span class="sg-pill on"><b>${st.tc}</b>TC</span>
       <span class="sg-pill${cmp(st.days, other.days, true)}"><b>${st.days}</b>ngày</span>
-      <span class="sg-pill${cmp(st.gaps, other.gaps, true)}"><b>${st.gaps}</b>tiết trống</span>
+      <span class="sg-pill${cmp(st.gaps, other.gaps, true)}"><b>${String(st.gaps).replace(".", ",")}</b>tiết trống/tuần</span>
       <span class="sg-pill${cmp(st.early, other.early, true)}"><b>${st.early}</b>tiết 1</span>
     </div>`;
   };

@@ -52,7 +52,7 @@ function openPlanMenu() {
   openModal(
     `<h3>Phương án</h3>
      <div class="m-field"><span class="m-lb">Tên phương án</span>
-       <div class="m-file"><input id="plName" type="text" value="${esc(p.name)}" spellcheck="false"/></div>
+       <div class="m-file"><input id="plName" aria-label="Tên phương án" type="text" value="${esc(p.name)}" spellcheck="false"/></div>
      </div>
      <p class="m-note">Đang có <b>${state.plans.length}</b> phương án · phương án này <b>${p.added.length}</b> lớp HP · <b>${planTC(p.added)}</b> tín chỉ.</p>
      <div class="m-actions">

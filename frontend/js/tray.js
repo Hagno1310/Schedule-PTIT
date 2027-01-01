@@ -5,7 +5,7 @@ function renderTray() {
   el("trayCount").textContent = `(${items.length})`;
   const tc = items.reduce((s, c) => s + (c.soTC || 0), 0);
   el("trayTC").textContent = `${tc} tín chỉ`;
-  el("trayClear").style.display = items.length ? "" : "none";
+  el("trayClear").style.visibility = items.length ? "" : "hidden";
   const box = el("trayList");
   if (!items.length) {
     box.innerHTML = `<div class="tray-empty">Chưa chọn học phần nào. Thêm từ danh sách bên dưới để xây thời khóa biểu.</div>`;
@@ -37,7 +37,7 @@ function renderTray() {
     <div class="ti-name">${esc(c.ten)}</div>
     <div class="ti-sub">${esc(c.maLop || c.maMon)} · Nhóm ${esc(c.nhom)}${c.soTC ? " · " + c.soTC + " TC" : ""}${c.syso ? " · " + c.syso + " SV" : ""}</div>
   </div>
-  <button class="ti-x" title="Bỏ chọn" data-rm="${esc(c.id)}">×</button>
+  <button class="ti-x" title="Bỏ chọn" aria-label="Bỏ chọn ${esc(c.ten)}" data-rm="${esc(c.id)}">×</button>
 </div>
 ${thRow}
     </div>`;

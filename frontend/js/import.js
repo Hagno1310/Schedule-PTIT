@@ -267,14 +267,13 @@ function importData(file) {
 }
 
 /* ---------------- Nhập dữ liệu Excel DKGD (cần backend) ---------------- */
-const HAS_API = location.protocol.startsWith("http");
+const HAS_API = !!window.__API__; // có backend thật, không phải hosting tĩnh
 function openDkgdModal() {
   openModal(
     `<h3>Nhập dữ liệu từ Excel DKGD</h3>
-     <p class="m-note">Chọn file <b>.xlsx</b> theo biểu mẫu DKGD của PTIT (ví dụ
-     <i>3007_DKGD hoc ky 1 nam hoc 2026_2027 Open.xlsx</i>). Máy chủ sẽ đọc màu ô để tách
-     Lý thuyết / Thực hành và dựng lại toàn bộ danh sách học phần.</p>
-     <label class="btn up-pick" id="dkgdPick">
+     <p class="m-note">Chọn file <b>.xlsx</b> lịch giảng dạy của PTIT (mẫu DKGD hoặc TKB toàn trường).
+     Máy chủ tự tách Lý thuyết / Thực hành và dựng lại toàn bộ danh sách học phần.</p>
+     <label class="btn up-pick" id="dkgdPick" tabindex="0" role="button">
        Chọn file Excel…<input type="file" id="dkgdFile" accept=".xlsx" hidden />
      </label>
      <div id="dkgdName" class="m-note" style="margin: 10px 0 0"></div>

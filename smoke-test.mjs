@@ -58,5 +58,19 @@ const res = run(`
 const [nPick, clash, blockClash, days, nWarn, hash] = res;
 if (clash || blockClash) { console.log('LOI: bo xep ra lich bi trung', clash, blockClash); process.exit(1); }
 if (!/^#s=.+~?/.test(hash)) { console.log('LOI: link chia se sai dinh dang:', hash); process.exit(1); }
+// khong uu tien: bo it mon nhat; co uu tien: bo mon cuoi. a trung b va c, b khong trung c
+const skipOf = (flat) => run(`(() => {
+  const mk = (m, tietBD, soTiet) => ({ id: m, maMon: m, ten: m, khoa: "", nganh: "", lop: [], th: [], lt: [{ thu: 2, tietBD, soTiet, tuan: [1] }] });
+  const t = [mk("_a", 1, 4), mk("_b", 1, 2), mk("_c", 3, 2)];
+  COURSES.push(...t);
+  const r = sgSolve(["_b", "_a", "_c"], "days", null, new Map([["_b", 0], ["_a", ${flat ? 0 : 1}], ["_c", ${flat ? 0 : 2}]]));
+  COURSES.splice(-3);
+  return r.best.picks.filter(p => p.skip).map(p => p.maMon).join();
+})()`);
+if (skipOf(true) !== '_a') { console.log('LOI: khong uu tien phai bo it mon nhat', skipOf(true)); process.exit(1); }
+// tiet trong: tinh theo tung tuan, bo buoi online, khac tuan thi khong tinh la cho
+const gap = (...ss) => run(`sgMetrics([{ sessions: ${JSON.stringify(ss.map(([tietBD, soTiet, tuan, online]) => ({ thu: 2, tietBD, soTiet, tuan, online: !!online })))} }]).gaps`);
+const gaps = [gap([1, 2, [1]], [5, 2, [1]]), gap([1, 2, [1]], [5, 2, [2]]), gap([1, 2, [1]], [13, 2, [1], true]), gap([1, 2, [1, 2]], [4, 2, [1]])];
+if (gaps.join() !== '2,0,0,0.5') { console.log('LOI: tinh tiet trong sai', gaps); process.exit(1); }
 console.log(`Goi y xep ${nPick}/${monList.length} mon, 0 trung lich, ${days} ngay den truong; canh bao mem: ${nWarn}`);
 console.log('Link chia se:', hash.slice(0, 70) + (hash.length > 70 ? '…' : ''));
